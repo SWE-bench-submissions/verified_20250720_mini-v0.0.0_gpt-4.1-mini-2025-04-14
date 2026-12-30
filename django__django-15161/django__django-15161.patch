@@ -1,0 +1,349 @@
+diff --git a/django/db/models/fields/related_descriptors.py b/django/db/models/fields/related_descriptors.py
+index 872a4c98dc..f31a3fb982 100644
+--- a/django/db/models/fields/related_descriptors.py
++++ b/django/db/models/fields/related_descriptors.py
+@@ -187,20 +187,12 @@ class ForwardManyToOneDescriptor:
+                 rel_obj = self.get_object(instance)
+                 remote_field = self.field.remote_field
+                 # If this is a one-to-one relation, set the reverse accessor
+-                # cache on the related object to the current instance to avoid
+-                # an extra SQL query if it's accessed later on.
+-                if not remote_field.multiple:
+-                    remote_field.set_cached_value(rel_obj, instance)
+-            self.field.set_cached_value(instance, rel_obj)
+-
+         if rel_obj is None and not self.field.null:
+             raise self.RelatedObjectDoesNotExist(
+                 "%s has no %s." % (self.field.model.__name__, self.field.name)
+             )
+         else:
+             return rel_obj
+-
+-    def __set__(self, instance, value):
+         """
+         Set the related instance through the forward relation.
+ 
+@@ -251,18 +243,18 @@ class ForwardManyToOneDescriptor:
+             for lh_field, rh_field in self.field.related_fields:
+                 setattr(instance, lh_field.attname, None)
+ 
+-        # Set the values of the related field.
+         else:
++            if value.pk is None:
++                from django.db.models.signals import post_save
++                def update_fk(sender, instance_saved, **kwargs):
++                    if instance_saved == value:
++                        for lh_field, rh_field in self.field.related_fields:
++                            setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
++                        post_save.disconnect(update_fk, sender=sender)
++                post_save.connect(update_fk, sender=type(value))
++                return
+             for lh_field, rh_field in self.field.related_fields:
+                 setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
+-
+-        # Set the related instance cache used by __get__ to avoid an SQL query
+-        # when accessing the attribute we just set.
+-        self.field.set_cached_value(instance, value)
+-
+-        # If this is a one-to-one relation, set the reverse accessor cache on
+-        # the related object to the current instance to avoid an extra SQL
+-        # query if it's accessed later on.
+         if value is not None and not remote_field.multiple:
+             remote_field.set_cached_value(value, instance)
+ 
+diff --git a/fix_set_method.patch b/fix_set_method.patch
+new file mode 100644
+index 0000000000..a48e0d7ba5
+--- /dev/null
++++ b/fix_set_method.patch
+@@ -0,0 +1,107 @@
++--- a/django/db/models/fields/related_descriptors.py
+++++ b/django/db/models/fields/related_descriptors.py
++@@ -200,60 +200,72 @@
++-    def __set__(self, instance, value):
++-        """
++-        Set the related instance through the forward relation.
++-
++-        With the example above, when setting ``child.parent = parent``:
++-
++-        - ``self`` is the descriptor managing the ``parent`` attribute
++-        - ``instance`` is the ``child`` instance
++-        - ``value`` is the ``parent`` instance on the right of the equal sign
++-        """
++-        # An object must be an instance of the related class.
++-        if value is not None and not isinstance(value, self.field.remote_field.model._meta.concrete_model):
++-            raise ValueError(
++-                'Cannot assign "%r": "%s.%s" must be a "%s" instance.' % (
++-                    value,
++-                    instance._meta.object_name,
++-                    self.field.name,
++-                    self.field.remote_field.model._meta.object_name,
++-                )
++-            )
++-        elif value is not None:
++-            if instance._state.db is None:
++-                instance._state.db = router.db_for_write(instance.__class__, instance=value)
++-            if value._state.db is None:
++-                value._state.db = router.db_for_write(value.__class__, instance=instance)
++-            if not router.allow_relation(value, instance):
++-                raise ValueError('Cannot assign "%r": the current database router prevents this relation.' % value)
++-
++-        remote_field = self.field.remote_field
++-        if value is None:
++-            # Look up the previously-related object, which may still be available
++-            # since we've not yet cleared out the related field.
++-            # Use the cache directly, instead of the accessor; if we haven't
++-            # populated the cache, then we don't care - we're only accessing
++-            # the object to invalidate the accessor cache, so there's no
++-            # need to populate the cache just to expire it again.
++-            related = self.field.get_cached_value(instance, default=None)
++-
++-            # If we've got an old related object, we need to clear out its
++-            # cache. This cache also might not exist if the related object
++-            # hasn't been accessed yet.
++-            if related is not None:
++-                remote_field.set_cached_value(related, None)
++-
++-            for lh_field, rh_field in self.field.related_fields:
++-                setattr(instance, lh_field.attname, None)
++-
++-        # Set the values of the related field.
++-        else:
++-            for lh_field, rh_field in self.field.related_fields:
++-                setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
++-
++-        # Set the related instance cache used by __get__ to avoid an SQL query
++-        # when accessing the attribute we just set.
++-
++-        # If this is a one-to-one relation, set the reverse accessor cache on
++-        # the related object to the current instance to avoid an extra SQL
++-        # query if it's accessed later on.
++-
++-        if value is not None and not remote_field.multiple:
++-            remote_field.set_cached_value(value, instance)
+++    def __set__(self, instance, value):
+++        # An object must be an instance of the related class.
+++        if value is not None and not isinstance(value, self.field.remote_field.model._meta.concrete_model):
+++            raise ValueError(
+++                'Cannot assign "%r": "%s.%s" must be a "%s" instance.' % (
+++                    value,
+++                    instance._meta.object_name,
+++                    self.field.name,
+++                    self.field.remote_field.model._meta.object_name,
+++                )
+++            )
+++        elif value is not None:
+++            if instance._state.db is None:
+++                instance._state.db = router.db_for_write(instance.__class__, instance=value)
+++            if value._state.db is None:
+++                value._state.db = router.db_for_write(value.__class__, instance=instance)
+++            if not router.allow_relation(value, instance):
+++                raise ValueError('Cannot assign "%r": the current database router prevents this relation.' % value)
+++
+++        remote_field = self.field.remote_field
+++        if value is None:
+++            related = self.field.get_cached_value(instance, default=None)
+++            if related is not None:
+++                remote_field.set_cached_value(related, None)
+++            for lh_field, rh_field in self.field.related_fields:
+++                setattr(instance, lh_field.attname, None)
+++        else:
+++            if value.pk is None:
+++                from django.db.models.signals import post_save
+++                def update_fk(sender, instance_saved, **kwargs):
+++                    if instance_saved == value:
+++                        for lh_field, rh_field in self.field.related_fields:
+++                            setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
+++                        post_save.disconnect(update_fk, sender=sender)
+++                post_save.connect(update_fk, sender=type(value))
+++            else:
+++                for lh_field, rh_field in self.field.related_fields:
+++                    setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
+++
+++        self.field.set_cached_value(instance, value)
+++        if value is not None and not remote_field.multiple:
+++            remote_field.set_cached_value(value, instance)
+++
+diff --git a/scripts/migrations/0001_initial.py b/scripts/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..eb51c55f0e
+--- /dev/null
++++ b/scripts/migrations/0001_initial.py
+@@ -0,0 +1,28 @@
++# Generated by Django 4.0 on 2025-05-25 23:49
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = [
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Product',
++            fields=[
++                ('sku', models.CharField(max_length=50, primary_key=True, serialize=False)),
++            ],
++        ),
++        migrations.CreateModel(
++            name='Order',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('product', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='scripts.product')),
++            ],
++        ),
++    ]
+diff --git a/scripts/migrations/__init__.py b/scripts/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/scripts/reproduce_fk_issue.py b/scripts/reproduce_fk_issue.py
+new file mode 100644
+index 0000000000..e267abdd0c
+--- /dev/null
++++ b/scripts/reproduce_fk_issue.py
+@@ -0,0 +1,56 @@
++import os
++import django
++from django.conf import settings
++from django.db import models, transaction, connection
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'scripts.test_settings')
++
++if not settings.configured:
++    settings.configure(
++        SECRET_KEY='test',
++        INSTALLED_APPS=[
++            'scripts',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++        DEFAULT_AUTO_FIELD='django.db.models.AutoField',
++    )
++
++django.setup()
++
++class Product(models.Model):
++    sku = models.CharField(primary_key=True, max_length=50)
++
++    class Meta:
++        app_label = 'scripts'
++
++class Order(models.Model):
++    product = models.ForeignKey(Product, on_delete=models.CASCADE)
++
++    class Meta:
++        app_label = 'scripts'
++
++def reproduce_issue():
++    with connection.schema_editor() as schema_editor:
++        schema_editor.create_model(Product)
++        schema_editor.create_model(Order)
++
++    try:
++        with transaction.atomic():
++            order = Order()
++            order.product = Product()
++            order.product.sku = "foo"
++            order.product.save()
++            order.save()
++            assert not Order.objects.filter(product_id="").exists(), "Foreign key is empty string"
++            assert Order.objects.filter(product=order.product).exists(), "Order with product should exist"
++        print("Test passed: Foreign key is correctly set.")
++    except AssertionError as e:
++        print("Test failed:", e)
++
++if __name__ == "__main__":
++    reproduce_issue()
+diff --git a/scripts/test_settings.py b/scripts/test_settings.py
+new file mode 100644
+index 0000000000..4359ee0776
+--- /dev/null
++++ b/scripts/test_settings.py
+@@ -0,0 +1,11 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'scripts',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+diff --git a/temp_set_method.py b/temp_set_method.py
+new file mode 100644
+index 0000000000..42c19bf401
+--- /dev/null
++++ b/temp_set_method.py
+@@ -0,0 +1,61 @@
++        else:
++            return rel_obj
++
++    def __set__(self, instance, value):
++        """
++        Set the related instance through the forward relation.
++
++        With the example above, when setting ``child.parent = parent``:
++
++        - ``self`` is the descriptor managing the ``parent`` attribute
++        - ``instance`` is the ``child`` instance
++        - ``value`` is the ``parent`` instance on the right of the equal sign
++        """
++        # An object must be an instance of the related class.
++        if value is not None and not isinstance(value, self.field.remote_field.model._meta.concrete_model):
++            raise ValueError(
++                'Cannot assign "%r": "%s.%s" must be a "%s" instance.' % (
++                    value,
++                    instance._meta.object_name,
++                    self.field.name,
++                    self.field.remote_field.model._meta.object_name,
++                )
++            )
++        elif value is not None:
++            if instance._state.db is None:
++                instance._state.db = router.db_for_write(instance.__class__, instance=value)
++            if value._state.db is None:
++                value._state.db = router.db_for_write(value.__class__, instance=instance)
++            if not router.allow_relation(value, instance):
++                raise ValueError('Cannot assign "%r": the current database router prevents this relation.' % value)
++
++        remote_field = self.field.remote_field
++        # If we're setting the value of a OneToOneField to None, we need to clear
++        # out the cache on any old related object. Otherwise, deleting the
++        # previously-related object will also cause this object to be deleted,
++        # which is wrong.
++        if value is None:
++            # Look up the previously-related object, which may still be available
++            # since we've not yet cleared out the related field.
++            # Use the cache directly, instead of the accessor; if we haven't
++            # populated the cache, then we don't care - we're only accessing
++            # the object to invalidate the accessor cache, so there's no
++            # need to populate the cache just to expire it again.
++            related = self.field.get_cached_value(instance, default=None)
++
++            # If we've got an old related object, we need to clear out its
++            # cache. This cache also might not exist if the related object
++            # hasn't been accessed yet.
++            if related is not None:
++                remote_field.set_cached_value(related, None)
++
++            for lh_field, rh_field in self.field.related_fields:
++                setattr(instance, lh_field.attname, None)
++
++        # Set the values of the related field.
++        else:
++            for lh_field, rh_field in self.field.related_fields:
++                setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
++
++        # Set the related instance cache used by __get__ to avoid an SQL query
++        # when accessing the attribute we just set.

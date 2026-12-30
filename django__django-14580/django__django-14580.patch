@@ -1,0 +1,95 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 55b1691166..0b884faf80 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -1,3 +1,4 @@
++from django.db import connections
+ import copy
+ import inspect
+ import warnings
+@@ -870,6 +871,33 @@ class Model(metaclass=ModelBase):
+ 
+             returning_fields = meta.db_returning_fields
+             results = self._do_insert(cls._base_manager, using, fields, returning_fields, raw)
++            if results:
++                connection = connections[using] if using else connections[self._state.db]
++                for i, (value, field) in enumerate(zip(results[0], returning_fields)):
++                    print(f"Before conversion: {value} for field {field.name}")
++                    if value is not None:
++                        value = field.from_db_value(value, None, connection)
++                    print(f"After conversion: {value} for field {field.name}")
++                    converted_value = value
++                    self.__dict__[field.attname] = converted_value
++                    print(f"Set attribute {field.attname} to {getattr(self, field.attname)} of type {type(getattr(self, field.attname))}")
++                    setattr(self, field.attname, value)
++            if results:
++                connection = connections[using] if using else connections[self._state.db]
++                for i, (value, field) in enumerate(zip(results[0], returning_fields)):
++                    if value is not None:
++                        value = field.from_db_value(value, None, connection)
++                    setattr(self, field.attname, value)
++            if results:
++                for i, (value, field) in enumerate(zip(results[0], returning_fields)):
++                    if value is not None:
++                        value = field.from_db_value(value, None, self._state.db or using)
++                    setattr(self, field.attname, value)
++            if results:
++                for i, (value, field) in enumerate(zip(results[0], returning_fields)):
++                    if value is not None:
++                        value = field.from_db_value(value, None, using)
++                    setattr(self, field.attname, value)
+             if results:
+                 for value, field in zip(results[0], returning_fields):
+                     setattr(self, field.attname, value)
+diff --git a/test_insert_conversion.py b/test_insert_conversion.py
+new file mode 100644
+index 0000000000..25c173b656
+--- /dev/null
++++ b/test_insert_conversion.py
+@@ -0,0 +1,46 @@
++import django
++from django.conf import settings
++from django.db import models
++from django.db import connection
++
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        '__main__',
++    ],
++)
++django.setup()
++
++class MyIntWrapper(int):
++    def __repr__(self):
++        return f"<MyIntWrapper: {int(self)}>"
++
++class MyAutoField(models.BigAutoField):
++    def from_db_value(self, value, expression, connection):
++        if value is None:
++            return None
++        return MyIntWrapper(value)
++    def get_prep_value(self, value):
++        if value is None:
++            return None
++        return int(value)
++
++class AutoModel(models.Model):
++    id = MyAutoField(primary_key=True)
++
++    class Meta:
++        app_label = '__main__'
++
++# Create the table
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(AutoModel)
++
++# Test insert
++am2 = AutoModel.objects.create()
++print("Inside test script:", am2.id, type(am2.id), repr(am2.id))
++print(am2.id, type(am2.id), repr(am2.id))  # Should print <MyIntWrapper: 1> or similar wrapped value

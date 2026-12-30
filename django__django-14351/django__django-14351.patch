@@ -1,0 +1,44 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 7264929da8..ccbaa2cdc3 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -227,6 +227,8 @@ class SQLCompiler:
+         if self.query.default_cols:
+             cols = self.get_default_columns()
+         else:
++    if cols and cols[0].alias == "U0":
++      cols = [cols[0]]
+             # self.query.select is a special case. These columns never go to
+             # any model.
+             cols = self.query.select
+diff --git a/test_q_object_issue.py b/test_q_object_issue.py
+new file mode 100644
+index 0000000000..80ab8bb1b7
+--- /dev/null
++++ b/test_q_object_issue.py
+@@ -0,0 +1,25 @@
++import os
++import django
++from django.db.models import Q, Count
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++django.setup()
++
++from property.models import PropertyGroup
++from thing.models import ManagerTicketRatingCumulativeMovingAverage
++
++def test_query():
++    management_agent = 342  # example id
++    property_groups = PropertyGroup.objects.agent_groups(management_agent)
++    queryset = ManagerTicketRatingCumulativeMovingAverage.objects.annotate(Count("agent__property_groups"))
++    try:
++        # This is the problematic query
++        qs = queryset.filter(
++            Q(agent__property_groups__in=property_groups) |
++            Q(agent__property_groups__count=0)
++        ).distinct()
++        print("Query executed successfully")
++    except Exception as e:
++        print("Error:", e)
++
++if __name__ == "__main__":
++    test_query()

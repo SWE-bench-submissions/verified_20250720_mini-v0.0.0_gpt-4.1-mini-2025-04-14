@@ -1,0 +1,154 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index aaf35ee37c..6d76b0aa4f 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -745,32 +745,6 @@ class Query(BaseExpression):
+             for model, values in seen.items():
+                 callback(target, model, values)
+ 
+-    def table_alias(self, table_name, create=False, filtered_relation=None):
+-        """
+-        Return a table alias for the given table_name and whether this is a
+-        new alias or not.
+-
+-        If 'create' is true, a new alias is always created. Otherwise, the
+-        most recently created alias for the table (if one exists) is reused.
+-        """
+-        alias_list = self.table_map.get(table_name)
+-        if not create and alias_list:
+-            alias = alias_list[0]
+-            self.alias_refcount[alias] += 1
+-            return alias, False
+-
+-        # Create a new alias for this table.
+-        if alias_list:
+-            alias = '%s%d' % (self.alias_prefix, len(self.alias_map) + 1)
+-            alias_list.append(alias)
+-        else:
+-            # The first occurrence of a table uses the table name directly.
+-            alias = filtered_relation.alias if filtered_relation is not None else table_name
+-            self.table_map[table_name] = [alias]
+-        self.alias_refcount[alias] = 1
+-        return alias, True
+-
+-    def ref_alias(self, alias):
+         """Increases the reference count for this alias."""
+         self.alias_refcount[alias] += 1
+ 
+@@ -2476,3 +2450,34 @@ class JoinPromoter:
+         query.promote_joins(to_promote)
+         query.demote_joins(to_demote)
+         return to_demote
++    def table_alias(self, table_name, create=False, filtered_relation=None):
++        """
++        Return a table alias for the given table_name and whether this is a
++        new alias or not.
++
++        If 'create' is true, a new alias is always created. Otherwise, the
++        most recently created alias for the table (if one exists) is reused.
++        """
++        alias_list = self.table_map.get(table_name)
++        if not create and alias_list:
++            alias = alias_list[0]
++            self.alias_refcount[alias] += 1
++            return alias, False
++
++        # Create a new alias for this table.
++        if alias_list:
++            # Find a unique alias that does not intersect with existing aliases
++            suffix = len(self.alias_map) + 1
++            while True:
++                alias_candidate = f"{self.alias_prefix}{suffix}"
++                if alias_candidate not in self.alias_map:
++                    alias = alias_candidate
++                    break
++                suffix += 1
++            alias_list.append(alias)
++        else:
++            # The first occurrence of a table uses the table name directly.
++            alias = filtered_relation.alias if filtered_relation is not None else table_name
++            self.table_map[table_name] = [alias]
++        self.alias_refcount[alias] = 1
++        return alias, True
+diff --git a/test_alias_error.py b/test_alias_error.py
+new file mode 100644
+index 0000000000..2d71846cd0
+--- /dev/null
++++ b/test_alias_error.py
+@@ -0,0 +1,63 @@
++import django
++from django.conf import settings
++from django.db import models, connection
++from django.db.models import Q
++
++# Minimal Django settings for testing
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    DEFAULT_AUTO_FIELD='django.db.models.AutoField',
++)
++django.setup()
++
++class Foo(models.Model):
++    qux = models.ForeignKey("Qux", on_delete=models.CASCADE, related_name="foos")
++
++    class Meta:
++        app_label = 'test_alias_error_app'
++
++class Bar(models.Model):
++    foo = models.ForeignKey("Foo", on_delete=models.CASCADE, related_name="bars")
++    another_foo = models.ForeignKey("Foo", on_delete=models.CASCADE, related_name="other_bars")
++    baz = models.ForeignKey("Baz", on_delete=models.CASCADE, related_name="bars")
++
++    class Meta:
++        app_label = 'test_alias_error_app'
++
++class Baz(models.Model):
++    class Meta:
++        app_label = 'test_alias_error_app'
++
++class Qux(models.Model):
++    bazes = models.ManyToManyField("Baz", related_name="quxes")
++
++    class Meta:
++        app_label = 'test_alias_error_app'
++
++def run_test():
++    with connection.schema_editor() as schema_editor:
++        schema_editor.create_model(Foo)
++        schema_editor.create_model(Bar)
++        schema_editor.create_model(Baz)
++        schema_editor.create_model(Qux)
++
++    qux = Qux.objects.create()
++    qs1 = qux.foos.all()
++    # Instead of using reverse relation 'bars', use Bar model filter explicitly
++    from django.db.models import OuterRef, Subquery
++    bazes = qux.bazes.all()
++    qs2 = Foo.objects.filter(
++        Q(bars__baz__in=bazes) | Q(other_bars__baz__in=bazes)
++    )
++    # This should not raise AssertionError
++    _ = qs2 | qs1
++    _ = qs1 | qs2
++    print("Test passed: No AssertionError on OR operations")
++
++if __name__ == "__main__":
++    run_test()
+diff --git a/test_alias_error_app/__init__.py b/test_alias_error_app/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/test_alias_error_app/apps.py b/test_alias_error_app/apps.py
+new file mode 100644
+index 0000000000..786175527f
+--- /dev/null
++++ b/test_alias_error_app/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class TestAliasErrorAppConfig(AppConfig):
++    name = 'test_alias_error_app'

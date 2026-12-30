@@ -1,0 +1,74 @@
+diff --git a/temp_method.py b/temp_method.py
+new file mode 100644
+index 0000000000..f097335d3f
+--- /dev/null
++++ b/temp_method.py
+@@ -0,0 +1,49 @@
++        elif isinstance(expr, Function):
++            fds = [self._collect_factor_and_dimension(arg) for arg in expr.args]
++            if expr.func.__name__ == "exp":
++                if not self.get_dimension_system().is_dimensionless(fds[0][1]):
++                    raise ValueError(f"Dimension of exponent in exp must be dimensionless, got {fds[0][1]}")
++                return expr.func(*(f[0] for f in fds)), Dimension(1)
++            else:
++                return expr.func(*(f[0] for f in fds)), fds[0][1]
++        elif isinstance(expr, Derivative):
++            dim = self.get_dimensional_expr(expr.expr)
++            for independent, count in expr.variable_count:
++                dim /= self.get_dimensional_expr(independent)**count
++            return dim
++        elif isinstance(expr, Quantity):
++            return self.get_quantity_dimension(expr).name
++        return S.One
++
++    def _collect_factor_and_dimension(self, expr):
++        """
++        Return tuple with scale factor expression and dimension expression.
++        """
++        from sympy.physics.units import Quantity
++        if isinstance(expr, Quantity):
++            return expr.scale_factor, expr.dimension
++        elif isinstance(expr, Mul):
++            factor = 1
++            dimension = Dimension(1)
++            for arg in expr.args:
++                arg_factor, arg_dim = self._collect_factor_and_dimension(arg)
++                factor *= arg_factor
++                dimension *= arg_dim
++            return factor, dimension
++        elif isinstance(expr, Pow):
++            factor, dim = self._collect_factor_and_dimension(expr.base)
++            exp_factor, exp_dim = self._collect_factor_and_dimension(expr.exp)
++            if self.get_dimension_system().is_dimensionless(exp_dim):
++                exp_dim = 1
++            return factor ** exp_factor, dim ** (exp_factor * exp_dim)
++        elif isinstance(expr, Add):
++            factor, dim = self._collect_factor_and_dimension(expr.args[0])
++            for addend in expr.args[1:]:
++                addend_factor, addend_dim = \
++                    self._collect_factor_and_dimension(addend)
++                if dim != addend_dim:
++                    raise ValueError(
++                        'Dimension of "{}" is {}, '
++                        'but it should be {}'.format(
++                            addend, addend_dim, dim))
++                factor += addend_factor
+diff --git a/test_exp_dimensionless.py b/test_exp_dimensionless.py
+new file mode 100644
+index 0000000000..b4fcb93ea6
+--- /dev/null
++++ b/test_exp_dimensionless.py
+@@ -0,0 +1,13 @@
++from sympy import exp
++from sympy.physics import units
++from sympy.physics.units.systems.si import SI
++
++expr = units.second / (units.ohm * units.farad)
++dim = SI._collect_factor_and_dimension(expr)[1]
++
++assert SI.get_dimension_system().is_dimensionless(dim)
++
++buggy_expr = 100 + exp(expr)
++SI._collect_factor_and_dimension(buggy_expr)
++
++print("Test passed: exp() exponent dimensionless issue fixed.")

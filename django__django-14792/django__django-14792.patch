@@ -1,0 +1,77 @@
+diff --git a/django/core/management/commands/inspectdb.py b/django/core/management/commands/inspectdb.py
+index f9b4bfb477..bd5be69dc9 100644
+--- a/django/core/management/commands/inspectdb.py
++++ b/django/core/management/commands/inspectdb.py
+@@ -121,6 +121,9 @@ class Command(BaseCommand):
+                         else:
+                             rel_type = 'ForeignKey'
+                         rel_to = (
++                        rel_field = relations[column_name][0]; 
++                        if rel_field != "id": 
++                            field_type += ", to_field='%s'" % rel_field
+                             "self" if relations[column_name][1] == table_name
+                             else table2model(relations[column_name][1])
+                         )
+diff --git a/print_relations.py b/print_relations.py
+new file mode 100644
+index 0000000000..09ae712792
+--- /dev/null
++++ b/print_relations.py
+@@ -0,0 +1,8 @@
++import os
++os.environ['DJANGO_SETTINGS_MODULE'] = 'temp_settings'
++from django.db import connections
++
++connection = connections['default']
++with connection.cursor() as cursor:
++    relations = connection.introspection.get_relations(cursor, 'bar')
++    print(relations)
+diff --git a/temp_settings.py b/temp_settings.py
+new file mode 100644
+index 0000000000..2fc1abbd41
+--- /dev/null
++++ b/temp_settings.py
+@@ -0,0 +1,11 @@
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.postgresql',
++        'NAME': 'testdb',
++        'USER': 'testuser',
++        'PASSWORD': 'testpassword',
++        'HOST': 'localhost',
++        'PORT': '',
++    }
++}
++INSTALLED_APPS = []
+diff --git a/test_inspectdb.py b/test_inspectdb.py
+new file mode 100644
+index 0000000000..2177fa8582
+--- /dev/null
++++ b/test_inspectdb.py
+@@ -0,0 +1,26 @@
++import os
++import sys
++from django.core.management import call_command
++from django.db import connection
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'temp_settings'
++
++def setup_db():
++    with connection.cursor() as cursor:
++        cursor.execute("DROP TABLE IF EXISTS bar")
++        cursor.execute("DROP TABLE IF EXISTS foo")
++        cursor.execute("CREATE TABLE foo (id serial primary key, other_id int UNIQUE)")
++        cursor.execute("""
++            CREATE TABLE bar (
++                id serial primary key,
++                other_id int,
++                CONSTRAINT myconst FOREIGN KEY(other_id) REFERENCES foo(other_id)
++            )
++        """)
++
++def run_inspectdb():
++    call_command('inspectdb')
++
++if __name__ == '__main__':
++    setup_db()
++    run_inspectdb()

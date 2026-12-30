@@ -1,0 +1,45 @@
+diff --git a/django/forms/boundfield.py b/django/forms/boundfield.py
+index 2ff8b0ee26..3d4b1ecfa7 100644
+--- a/django/forms/boundfield.py
++++ b/django/forms/boundfield.py
+@@ -216,15 +216,9 @@ class BoundField:
+ 
+     @property
+     def id_for_label(self):
+-        """
+-        Wrapper around the field widget's `id_for_label` method.
+-        Useful, for example, for focusing on this field regardless of whether
+-        it has a single widget or a MultiWidget.
+-        """
+-        widget = self.field.widget
+-        id_ = widget.attrs.get('id') or self.auto_id
+-        return widget.id_for_label(id_)
+-
++        if "attrs" in self.data and "id" in self.data["attrs"] and self.data["attrs"]["id"]:
++            return self.data["attrs"]["id"]
++        return "id_%s_%s" % (self.data["name"], self.data["index"])
+     @cached_property
+     def initial(self):
+         return self.form.get_initial_for_field(self.field, self.name)
+@@ -277,8 +271,9 @@ class BoundWidget:
+ 
+     @property
+     def id_for_label(self):
+-        return 'id_%s_%s' % (self.data['name'], self.data['index'])
+-
++        if "attrs" in self.data and "id" in self.data["attrs"] and self.data["attrs"]["id"]:
++            return self.data["attrs"]["id"]
++        return "id_%s_%s" % (self.data["name"], self.data["index"])
+     @property
+     def choice_label(self):
+         return self.data['label']
+diff --git a/minimal_settings.py b/minimal_settings.py
+new file mode 100644
+index 0000000000..abbc0c69ec
+--- /dev/null
++++ b/minimal_settings.py
+@@ -0,0 +1,4 @@
++SECRET_KEY = 'dummy'
++INSTALLED_APPS = [
++    'django.forms',
++]

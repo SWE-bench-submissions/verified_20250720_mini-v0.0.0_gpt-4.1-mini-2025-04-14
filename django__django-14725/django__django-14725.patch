@@ -1,0 +1,39 @@
+diff --git a/sklearn/decomposition/dict_learning.py b/sklearn/decomposition/dict_learning.py
+index a318c957f..e91a55c15 100644
+--- a/sklearn/decomposition/dict_learning.py
++++ b/sklearn/decomposition/dict_learning.py
+@@ -908,11 +908,18 @@ class SparseCodingMixin(TransformerMixin):
+             split_code = np.empty((n_samples, 2 * n_features))
+             split_code[:, :n_features] = np.maximum(code, 0)
+             split_code[:, n_features:] = -np.minimum(code, 0)
++
+             code = split_code
+ 
+         return code
+ 
+ 
++    def __init__(self, dictionary, transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, split_sign=False, n_jobs=None, positive_code=False, max_iter=1000, transform_params=None):
++        self._set_sparse_coding_params(dictionary.shape[0], transform_algorithm, transform_n_nonzero_coefs, transform_alpha, split_sign, n_jobs, positive_code)
++        self.max_iter = max_iter
++        self.transform_params = transform_params or {}
++        self.components_ = dictionary
++
+ class SparseCoder(BaseEstimator, SparseCodingMixin):
+     """Sparse coding
+ 
+@@ -989,15 +996,6 @@ class SparseCoder(BaseEstimator, SparseCodingMixin):
+     """
+     _required_parameters = ["dictionary"]
+ 
+-    def __init__(self, dictionary, transform_algorithm='omp',
+-                 transform_n_nonzero_coefs=None, transform_alpha=None,
+-                 split_sign=False, n_jobs=None, positive_code=False):
+-        self._set_sparse_coding_params(dictionary.shape[0],
+-                                       transform_algorithm,
+-                                       transform_n_nonzero_coefs,
+-                                       transform_alpha, split_sign, n_jobs,
+-                                       positive_code)
+-        self.components_ = dictionary
+ 
+     def fit(self, X, y=None):
+         """Do nothing and return the estimator unchanged

@@ -1,0 +1,466 @@
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index fafc1beee8..29528622c9 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -1,4 +1,8 @@
+ import json
++class KeyTransformFactory:
++    def __init__(self, name):
++        self.name = name
++
+ 
+ from django import forms
+ from django.core import checks, exceptions
+@@ -78,19 +82,11 @@ class JSONField(CheckFieldDefaultMixin, Field):
+             return value
+ 
+     def get_internal_type(self):
+-        return 'JSONField'
+-
+-    def get_prep_value(self, value):
+-        if value is None:
+-            return value
+-        return json.dumps(value, cls=self.encoder)
+-
+-    def get_transform(self, name):
+-        transform = super().get_transform(name)
+-        if transform:
+-            return transform
+-        return KeyTransformFactory(name)
+-
++        def get_transform(self, name):
++            transform = super().get_transform(name)
++            if transform:
++                return transform
++            from .json import KeyTransform
+     def select_format(self, compiler, sql, params):
+         if (
+             compiler.connection.features.has_native_json_field and
+@@ -99,16 +95,6 @@ class JSONField(CheckFieldDefaultMixin, Field):
+             return compiler.connection.ops.json_cast_text_sql(sql), params
+         return super().select_format(compiler, sql, params)
+ 
+-    def validate(self, value, model_instance):
+-        super().validate(value, model_instance)
+-        try:
+-            json.dumps(value, cls=self.encoder)
+-        except TypeError:
+-            raise exceptions.ValidationError(
+-                self.error_messages['invalid'],
+-                code='invalid',
+-                params={'value': value},
+-            )
+ 
+     def value_to_string(self, obj):
+         return self.value_from_object(obj)
+@@ -487,19 +473,34 @@ KeyTransform.register_lookup(KeyTransformStartsWith)
+ KeyTransform.register_lookup(KeyTransformIStartsWith)
+ KeyTransform.register_lookup(KeyTransformEndsWith)
+ KeyTransform.register_lookup(KeyTransformIEndsWith)
+-KeyTransform.register_lookup(KeyTransformRegex)
+-KeyTransform.register_lookup(KeyTransformIRegex)
+ 
+-KeyTransform.register_lookup(KeyTransformLt)
+-KeyTransform.register_lookup(KeyTransformLte)
+-KeyTransform.register_lookup(KeyTransformGt)
+-KeyTransform.register_lookup(KeyTransformGte)
+ 
+ 
+-class KeyTransformFactory:
+ 
+-    def __init__(self, key_name):
+-        self.key_name = key_name
+ 
+-    def __call__(self, *args, **kwargs):
+-        return KeyTransform(self.key_name, *args, **kwargs)
++from django.db.models.lookups import In as BaseIn
++import json
++
++class KeyTransformIn(BaseIn):
++    def get_db_prep_lookup(self, value, connection):
++        if not isinstance(value, str):
++            value = json.dumps(value)
++        return value
++
++    def batch_process_rhs(self, compiler, connection, rhs=None):
++        if rhs is None:
++            rhs = self.rhs
++        sqls, sqls_params = [], []
++        for p in rhs:
++            prep_value = self.get_db_prep_lookup(p, connection)
++            value = self.apply_bilateral_transforms(prep_value)
++            from django.db.models.expressions import Value
++            value = Value(value, output_field=self.lhs.output_field)
++            value = value.resolve_expression(compiler.query)
++            sql, params = compiler.compile(value)
++            sqls.append(sql)
++            sqls_params.extend(params)
++        return sqls, sqls_params
++
++KeyTransform.register_lookup(KeyTransformIn)
++
+diff --git a/test_in_lookup.py b/test_in_lookup.py
+new file mode 100644
+index 0000000000..c582c3bbc3
+--- /dev/null
++++ b/test_in_lookup.py
+@@ -0,0 +1,359 @@
++from django.conf import settings
++import django
++
++from django.db import models
++from django.db.models import Q
++
++settings.configure(
++
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        '__main__',
++    ],
++    DEFAULT_AUTO_FIELD='django.db.models.AutoField',
++)
++django.setup()
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++from django.db import connection
++with connection.cursor() as cursor:
++    cursor.execute("DROP TABLE IF EXISTS __main___ourmodel")
++
++
++
++
++
++class OurModel(models.Model):
++
++
++
++
++    our_field = models.JSONField()
++
++    class Meta:
++        app_label = '__main__'
++
++with django.db.connection.schema_editor() as schema_editor:
++    try:
++        schema_editor.delete_model(OurModel)
++    except Exception:
++        pass
++    schema_editor.create_model(OurModel)
++
++OurModel.objects.bulk_create([
++    OurModel(our_field={'key': 0}),
++    OurModel(our_field={'key': 1}),
++    OurModel(our_field={'key': 2}),
++])
++
++first_filter = {'our_field__key__in': [0]}
++first_items = OurModel.objects.filter(**first_filter)
++print('Len first_items:', len(first_items))
++
++second_filter = {'our_field__key': 0}
++second_items = OurModel.objects.filter(**second_filter)
++print('Len second_items:', len(second_items))

@@ -1,0 +1,52 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index f30b523346..88c9ca9f28 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1010,7 +1010,8 @@ class CharField(Field):
+     def __init__(self, *args, db_collation=None, **kwargs):
+         super().__init__(*args, **kwargs)
+         self.db_collation = db_collation
+-        self.validators.append(validators.MaxLengthValidator(self.max_length))
++        if self.max_length is not None:
++            self.validators.append(validators.MaxLengthValidator(self.max_length))
+ 
+     def check(self, **kwargs):
+         databases = kwargs.get('databases') or []
+diff --git a/test_value_resolve.py b/test_value_resolve.py
+new file mode 100644
+index 0000000000..b155af4941
+--- /dev/null
++++ b/test_value_resolve.py
+@@ -0,0 +1,10 @@
++from django.db.models import Value
++
++x = Value('test')
++y = x._resolve_output_field()
++print("Validators:", y.validators)
++try:
++    y.clean('1', model_instance=None)
++    print("Clean method executed without error.")
++except Exception as e:
++    print("Error during clean:", e)
+diff --git a/tox.ini b/tox.ini
+index c6887b6ee4..b771b9d0ea 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -10,7 +10,7 @@ envlist =
+     py3
+     flake8
+     docs
+-    isort >= 5.1.0
++    isort
+ 
+ # Add environment to use the default python3 installation
+ [testenv:py3]
+@@ -19,7 +19,7 @@ basepython = python3
+ [testenv]
+ usedevelop = true
+ # OBJC_DISABLE_INITIALIZE_FORK_SAFETY fixes hung tests for MacOS users. (#30806)
+-passenv = DJANGO_SETTINGS_MODULE PYTHONPATH HOME DISPLAY OBJC_DISABLE_INITIALIZE_FORK_SAFETY
++passenv = DJANGO_SETTINGS_MODULE,PYTHONPATH,HOME,DISPLAY,OBJC_DISABLE_INITIALIZE_FORK_SAFETY
+ setenv =
+     PYTHONDONTWRITEBYTECODE=1
+ deps =

@@ -1,0 +1,92 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 844c01e95e..d498a6525b 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -747,8 +747,7 @@ class Model(metaclass=ModelBase):
+                        force_update=force_update, update_fields=update_fields)
+     save.alters_data = True
+ 
+-    def save_base(self, raw=False, force_insert=False,
+-                  force_update=False, using=None, update_fields=None):
++    def save_base(self, raw=False, force_insert=False, force_update=False, using=None, update_fields=None):
+         """
+         Handle the parts of saving which should be done only once per save,
+         yet need to be done in raw saves, too. This includes some sanity
+@@ -761,6 +760,11 @@ class Model(metaclass=ModelBase):
+         using = using or router.db_for_write(self.__class__, instance=self)
+         assert not (force_insert and (force_update or update_fields))
+         assert update_fields is None or update_fields
++        # Fix for resetting primary key to None to overwrite existing object
++        if self.pk is None and not self._state.adding:
++            self._state.adding = True
++        cls = origin = self.__class__
++        assert update_fields is None or update_fields
+         cls = origin = self.__class__
+         # Skip proxies, but keep the origin as the proxy model.
+         if cls._meta.proxy:
+diff --git a/test_reset_pk.py b/test_reset_pk.py
+new file mode 100644
+index 0000000000..039d2a6773
+--- /dev/null
++++ b/test_reset_pk.py
+@@ -0,0 +1,42 @@
++import django
++from django.conf import settings
++from django.db import models
++from django.test import TestCase
++
++settings.configure(
++    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
++    INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'],
++    USE_TZ=True,
++)
++django.setup()
++
++class Item(models.Model):
++    class Meta:
++        app_label = "testapp"
++    uid = models.AutoField(primary_key=True, editable=False)
++    f = models.BooleanField(default=False)
++
++    def reset(self):
++        self.uid = None
++        self.f = False
++
++class Derived(Item):
++    class Meta:
++        app_label = "testapp"
++    pass
++
++class SaveTestCase(TestCase):
++    def setUp(self):
++        self.derived = Derived.objects.create(f=True)
++        item = Item.objects.get(pk=self.derived.pk)
++        obj1 = item.derived
++        obj1.reset()
++        obj1.save()
++
++    def test_f_true(self):
++        obj = Item.objects.get(pk=self.derived.pk)
++        assert obj.f is False, "Object was not overwritten"
++
++if __name__ == "__main__":
++    import unittest
++    unittest.main()
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..e573ed282b
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,12 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++USE_TZ = True

@@ -1,0 +1,615 @@
+2025-05-25 19:22:09,590 - INFO - rex-deploy-django__django-15731 - Building image swebench/sweb.eval.x86_64.django_1776_django-15731:latest to install a standalone python to /root. This might take a while (but you only have to do it once). To skip this step, set `python_standalone_dir` to None.
+2025-05-25 19:22:09,802 - INFO - rex-deploy-django__django-15731 - Starting container swebenchsweb.eval.x86_64.django_1776_django-15731latest-ea765306-b7e1-4d98-a86d-37b0eaee4b12 with image swebench/sweb.eval.x86_64.django_1776_django-15731:latest serving on port 48691
+2025-05-25 19:22:09,803 - INFO - rex-deploy-django__django-15731 - Starting runtime at 48691
+2025-05-25 19:22:11,328 - INFO - rex-deploy-django__django-15731 - Runtime started in 1.52s
+2025-05-25 19:22:12,180 - INFO - swea-env-django__django-15731 - Environment Initialized
+2025-05-25 19:22:16,823 - INFO - swea-agent-django__django-15731 - Setting up agent for instance django__django-15731
+2025-05-25 19:22:16,824 - INFO - swea-agent-django__django-15731 - Trajectory will be saved to /home/carlosejimenez/GitHub/swe-agent/trajectories/carlosejimenez/basic__gpt-4.1-mini-2025-04-14__t-0.00__p-1.00__c-3.00___swe_bench_verified_test__run_2/django__django-15731/django__django-15731.traj
+2025-05-25 19:22:17,277 - INFO - swea-tools-django__django-15731 - Resetting tools
+2025-05-25 19:22:17,505 - INFO - swea-agent-django__django-15731 - SYSTEM (main)
+You are a helpful assistant that can interact multiple times with a computer shell to solve programming tasks. 
+You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly ONE command at a time.
+Your response must contain exactly ONE bash code block with ONE command (or commands connected with && or ||).
+
+Include a THOUGHT section before your command where you explain your reasoning process.
+Format your response as:
+
+THOUGHT: Your reasoning and analysis here
+
+```bash
+your_command_here
+```
+
+Failure to follow these rules will cause your response to be rejected.
+2025-05-25 19:22:17,510 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<uploaded_files>
+
+</uploaded_files>
+
+<pr_description>
+I've uploaded a python code repository in the directory .
+Consider the following PR description:
+inspect.signature() returns incorrect signature on manager methods.
+Description
+	 
+		(last modified by Shiva Kumar)
+	 
+inspect.signature returns incorrect signature information when used on queryset methods
+import inspect
+from django.db import models
+class Person(models.Model):
+	name = models.CharField(max_length=100)
+print(inspect.signature(Person.objects.bulk_create))
+# actual: (*args, **kwargs)
+# expected: (objs, batch_size=None, ignore_conflicts=False)
+ipython and jupyter seem to internally use inspect.signature to show documentation when using the <obj>? command and they too show incorrect signature information:
+ 
+The issue is due to the code at ​https://github.com/django/django/blob/fe2e1478464846638082219c933a4302e5cf3037/django/db/models/manager.py#L84
+Although we are ensuring the decorated method has the right name and docstring on lines 87 and 88, complete metadata is not copied.
+The fix is to use functools.wraps instead of manually assigning name and docstring. wraps will take care of all the metadata and inspect.signature will return the expected output.
+If the bug is acknowledged please assign the ticket to me, I would like to raise a PR for this.
+
+</pr_description>
+
+<instructions>
+# Task Instructions
+
+## Overview
+You're a software engineer interacting continuously with a computer shell in a REPL (Read-Eval-Print Loop) environment.
+You'll be helping implement necessary changes to meet requirements in the PR description.
+Your task is specifically to make changes to non-test files in the  directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.
+
+IMPORTANT: This is an interactive process where you will think and issue ONE command, see its result, then think and issue your next command.
+
+For each response:
+1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish
+2. Provide exactly ONE bash command to execute
+
+## Important Boundaries
+- MODIFY: Regular source code files in 
+- DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)
+
+## Recommended Workflow
+1. Analyze the codebase by finding and reading relevant files
+2. Create a script to reproduce the issue
+3. Edit the source code to resolve the issue
+4. Verify your fix works by running your script again
+5. Test edge cases to ensure your fix is robust
+
+## Command Execution Rules
+You are operating in a REPL (Read-Eval-Print Loop) environment where:
+1. You write a single command
+2. The system executes that command
+3. You see the result
+4. You write your next command
+
+Each response should include:
+1. A **THOUGHT** section where you explain your reasoning and plan
+2. A single bash code block with your command
+
+Format your responses like this:
+```
+THOUGHT: Here I explain my reasoning process, analysis of the current situation, 
+and what I'm trying to accomplish with the command below.
+
+```bash
+your_command_here
+```
+```
+
+Commands must be specified in a single bash code block:
+
+```bash
+your_command_here
+```
+
+**CRITICAL REQUIREMENTS:**
+- Your response SHOULD include a THOUGHT section explaining your reasoning
+- Your response MUST include EXACTLY ONE bash code block
+- This bash block MUST contain EXACTLY ONE command (or a set of commands connected with && or ||)
+- If you include zero or multiple bash blocks, or no command at all, YOUR RESPONSE WILL FAIL
+- Do NOT try to run multiple independent commands in separate blocks in one response
+
+Example of a CORRECT response:
+<example_response>
+THOUGHT: I need to understand the structure of the repository first. Let me check what files are in the current directory to get a better understanding of the codebase.
+
+```bash
+ls -la
+```
+</example_response>
+
+Example of an INCORRECT response:
+<example_response>
+THOUGHT: I need to examine the codebase and then look at a specific file. I'll run multiple commands to do this.
+
+```bash
+ls -la
+```
+
+Now I'll read the file:
+
+```bash
+cat file.txt
+```
+</example_response>
+
+If you need to run multiple commands, either:
+1. Combine them in one block using && or ||
+```bash
+command1 && command2 || echo "Error occurred"
+```
+
+2. Wait for the first command to complete, see its output, then issue the next command in your following response.
+
+## Environment Details
+- You have a full Linux shell environment
+- Always use non-interactive flags (-y, -f) for commands
+- Avoid interactive tools like vi, nano, or any that require user input
+- If a command isn't available, you can install it
+
+## Useful Command Examples
+
+### Create a new file:
+```bash
+cat <<'EOF' > newfile.py
+import numpy as np
+hello = "world"
+print(hello)
+EOF
+```
+
+### Edit files with sed:
+```bash
+# Replace all occurrences
+sed -i 's/old_string/new_string/g' filename.py
+
+# Replace only first occurrence
+sed -i 's/old_string/new_string/' filename.py
+
+# Replace first occurrence on line 1
+sed -i '1s/old_string/new_string/' filename.py
+
+# Replace all occurrences in lines 1-10
+sed -i '1,10s/old_string/new_string/g' filename.py
+```
+
+### View file content:
+```bash
+# View specific lines with numbers
+nl -ba filename.py | sed -n '10,20p'
+```
+
+### Any other command you want to run
+```bash
+anything
+```
+
+## Submission
+When you've completed your changes or can't make further progress:
+```bash
+submit
+```
+
+We'll automatically save your work and have maintainers evaluate it.
+</instructions>
+2025-05-25 19:22:17,510 - INFO - swea-agent-django__django-15731 - ========================= STEP 1 =========================
+2025-05-25 19:22:19,772 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDFhFrkb0INGqCtS1nwFATVqoG5', created=1748200937, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: According to the PR description, the issue is in the file `django/db/models/manager.py` around line 84. The problem is that the decorator used on manager methods manually assigns the name and docstring but does not copy the full metadata, which causes `inspect.signature` to return incorrect signatures. The fix is to use `functools.wraps` instead of manually assigning the name and docstring. First, I need to locate the exact file path in the current directory structure and then view the relevant lines around line 84 in `manager.py` to understand the current implementation.\n\n```bash\nnl -ba django/db/models/manager.py | sed -n '70,100p'\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=146, prompt_tokens=1382, total_tokens=1528, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=0, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:19,774 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: According to the PR description, the issue is in the file `django/db/models/manager.py` around line 84. The problem is that the decorator used on manager methods manually assigns the name and docstring but does not copy the full metadata, which causes `inspect.signature` to return incorrect signatures. The fix is to use `functools.wraps` instead of manually assigning the name and docstring. First, I need to locate the exact file path in the current directory structure and then view the relevant lines around line 84 in `manager.py` to understand the current implementation.
+
+<extracted_code_block>
+
+🎬 ACTION
+nl -ba django/db/models/manager.py | sed -n '70,100p'
+2025-05-25 19:22:19,889 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+    70	            return (
+    71	                False,  # as_manager
+    72	                "%s.%s" % (module_name, name),  # manager_class
+    73	                None,  # qs_class
+    74	                self._constructor_args[0],  # args
+    75	                self._constructor_args[1],  # kwargs
+    76	            )
+    77	
+    78	    def check(self, **kwargs):
+    79	        return []
+    80	
+    81	    @classmethod
+    82	    def _get_queryset_methods(cls, queryset_class):
+    83	        def create_method(name, method):
+    84	            def manager_method(self, *args, **kwargs):
+    85	                return getattr(self.get_queryset(), name)(*args, **kwargs)
+    86	
+    87	            manager_method.__name__ = method.__name__
+    88	            manager_method.__doc__ = method.__doc__
+    89	            return manager_method
+    90	
+    91	        new_methods = {}
+    92	        for name, method in inspect.getmembers(
+    93	            queryset_class, predicate=inspect.isfunction
+    94	        ):
+    95	            # Only copy missing methods.
+    96	            if hasattr(cls, name):
+    97	                continue
+    98	            # Only copy public methods or methods with the attribute
+    99	            # queryset_only=False.
+   100	            queryset_only = getattr(method, "queryset_only", None)
+
+</observation>
+2025-05-25 19:22:19,890 - INFO - swea-agent-django__django-15731 - ========================= STEP 2 =========================
+2025-05-25 19:22:22,571 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDIh2itXNBL1G9QqKAQmnYHzd3h', created=1748200940, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_6f2eabb9a5', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: The relevant code is a method `_get_queryset_methods` that defines a nested function `create_method` which returns a `manager_method` function. This `manager_method` is manually assigned the `__name__` and `__doc__` attributes from the original method, but this does not copy all metadata, causing `inspect.signature` to fail. The fix is to use `functools.wraps` on `manager_method` to wrap the original method, which will copy all metadata properly. I will edit this file to import `functools` if not already imported and then modify the `create_method` function to use `@functools.wraps(method)` decorator on `manager_method`.\n\nFirst, I will check if `functools` is already imported in this file.\n\n```bash\nhead -40 django/db/models/manager.py | grep functools\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=182, prompt_tokens=1868, total_tokens=2050, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=0, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:22,572 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The relevant code is a method `_get_queryset_methods` that defines a nested function `create_method` which returns a `manager_method` function. This `manager_method` is manually assigned the `__name__` and `__doc__` attributes from the original method, but this does not copy all metadata, causing `inspect.signature` to fail. The fix is to use `functools.wraps` on `manager_method` to wrap the original method, which will copy all metadata properly. I will edit this file to import `functools` if not already imported and then modify the `create_method` function to use `@functools.wraps(method)` decorator on `manager_method`.
+
+First, I will check if `functools` is already imported in this file.
+
+<extracted_code_block>
+
+🎬 ACTION
+head -40 django/db/models/manager.py | grep functools
+2025-05-25 19:22:22,685 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:22,686 - INFO - swea-agent-django__django-15731 - ========================= STEP 3 =========================
+2025-05-25 19:22:25,480 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDKlOq6DJ2nNofT5JjxCJpUqs5r', created=1748200942, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: Since there is no output from the grep command, it means `functools` is not imported in `django/db/models/manager.py`. I will add the import statement for `functools` at the top of the file. Then I will modify the `_get_queryset_methods` method to use `functools.wraps` on the `manager_method` function instead of manually assigning `__name__` and `__doc__`.\n\nI will do both changes in one sed command: add the import after other imports and replace the lines 87 and 88 with the wraps decorator.\n\n```bash\nsed -i '1iimport functools' django/db/models/manager.py && sed -i '87,88c\\            @functools.wraps(method)' django/db/models/manager.py\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=169, prompt_tokens=2076, total_tokens=2245, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=1408, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:25,481 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: Since there is no output from the grep command, it means `functools` is not imported in `django/db/models/manager.py`. I will add the import statement for `functools` at the top of the file. Then I will modify the `_get_queryset_methods` method to use `functools.wraps` on the `manager_method` function instead of manually assigning `__name__` and `__doc__`.
+
+I will do both changes in one sed command: add the import after other imports and replace the lines 87 and 88 with the wraps decorator.
+
+<extracted_code_block>
+
+🎬 ACTION
+sed -i '1iimport functools' django/db/models/manager.py && sed -i '87,88c\            @functools.wraps(method)' django/db/models/manager.py
+2025-05-25 19:22:25,606 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:25,607 - INFO - swea-agent-django__django-15731 - ========================= STEP 4 =========================
+2025-05-25 19:22:27,104 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDNVBs4ed5CocB4BxYJIFLpWW8h', created=1748200945, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_6f2eabb9a5', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: I have modified the code to use `functools.wraps` on the `manager_method` function and added the import for `functools`. Now, I want to verify that the change is correctly applied by checking the relevant lines again to confirm the decorator is in place and the manual assignments are removed.\n\n```bash\nnl -ba django/db/models/manager.py | sed -n '80,95p'\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=90, prompt_tokens=2271, total_tokens=2361, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=1920, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:27,105 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: I have modified the code to use `functools.wraps` on the `manager_method` function and added the import for `functools`. Now, I want to verify that the change is correctly applied by checking the relevant lines again to confirm the decorator is in place and the manual assignments are removed.
+
+<extracted_code_block>
+
+🎬 ACTION
+nl -ba django/db/models/manager.py | sed -n '80,95p'
+2025-05-25 19:22:27,220 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+    80	        return []
+    81	
+    82	    @classmethod
+    83	    def _get_queryset_methods(cls, queryset_class):
+    84	        def create_method(name, method):
+    85	            def manager_method(self, *args, **kwargs):
+    86	                return getattr(self.get_queryset(), name)(*args, **kwargs)
+    87	            @functools.wraps(method)
+    88	            manager_method.__doc__ = method.__doc__
+    89	            return manager_method
+    90	
+    91	        new_methods = {}
+    92	        for name, method in inspect.getmembers(
+    93	            queryset_class, predicate=inspect.isfunction
+    94	        ):
+    95	            # Only copy missing methods.
+
+</observation>
+2025-05-25 19:22:27,221 - INFO - swea-agent-django__django-15731 - ========================= STEP 5 =========================
+2025-05-25 19:22:28,934 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDPHxhw3mNgqmJsgKuGZ5petVgq', created=1748200947, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: The decorator `@functools.wraps(method)` is added on line 87, but the manual assignment of `manager_method.__doc__ = method.__doc__` on line 88 is still present. This is redundant and should be removed because `functools.wraps` already copies the docstring. I will remove line 88 to clean up the code.\n\n```bash\nsed -i '88d' django/db/models/manager.py\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=98, prompt_tokens=2539, total_tokens=2637, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=2176, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:28,935 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The decorator `@functools.wraps(method)` is added on line 87, but the manual assignment of `manager_method.__doc__ = method.__doc__` on line 88 is still present. This is redundant and should be removed because `functools.wraps` already copies the docstring. I will remove line 88 to clean up the code.
+
+<extracted_code_block>
+
+🎬 ACTION
+sed -i '88d' django/db/models/manager.py
+2025-05-25 19:22:29,050 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:29,051 - INFO - swea-agent-django__django-15731 - ========================= STEP 6 =========================
+2025-05-25 19:22:33,911 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDR4byq2uXzxGMUQETyDdkp8ZFo', created=1748200949, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_71b9d4b387', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: The code is now updated to use `functools.wraps` properly without redundant manual docstring assignment. Next, I want to create a small test script to reproduce the issue described in the PR description. This script will import the `Person` model from the Django app, then print the signature of `Person.objects.bulk_create` using `inspect.signature`. This will help verify if the signature is now correctly shown after the fix.\n\nI will create a script named `test_signature.py` in the root directory with the following content:\n```python\nimport inspect\nfrom django.db import models\n\nclass Person(models.Model):\n    name = models.CharField(max_length=100)\n\nprint(inspect.signature(Person.objects.bulk_create))\n```\n\nThis script should print the correct signature `(objs, batch_size=None, ignore_conflicts=False)` if the fix works.\n\n```bash\ncat <<'EOF' > test_signature.py\nimport inspect\nfrom django.db import models\n\nclass Person(models.Model):\n    name = models.CharField(max_length=100)\n\nprint(inspect.signature(Person.objects.bulk_create))\nEOF\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=224, prompt_tokens=2663, total_tokens=2887, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=0, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:33,913 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The code is now updated to use `functools.wraps` properly without redundant manual docstring assignment. Next, I want to create a small test script to reproduce the issue described in the PR description. This script will import the `Person` model from the Django app, then print the signature of `Person.objects.bulk_create` using `inspect.signature`. This will help verify if the signature is now correctly shown after the fix.
+
+I will create a script named `test_signature.py` in the root directory with the following content:
+```python
+import inspect
+from django.db import models
+
+class Person(models.Model):
+    name = models.CharField(max_length=100)
+
+print(inspect.signature(Person.objects.bulk_create))
+```
+
+This script should print the correct signature `(objs, batch_size=None, ignore_conflicts=False)` if the fix works.
+
+<extracted_code_block>
+
+🎬 ACTION
+cat <<'EOF' > test_signature.py
+import inspect
+from django.db import models
+
+class Person(models.Model):
+    name = models.CharField(max_length=100)
+
+print(inspect.signature(Person.objects.bulk_create))
+EOF
+2025-05-25 19:22:34,131 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:34,133 - INFO - swea-agent-django__django-15731 - ========================= STEP 7 =========================
+2025-05-25 19:22:35,428 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDWBdiohEZxKX0uFnPzb71qMpJ2', created=1748200954, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: The test script is created. Now I will run this script to check the output of `inspect.signature(Person.objects.bulk_create)`. This will help verify if the fix is effective and the signature is correctly displayed.\n\n```bash\npython3 test_signature.py\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=56, prompt_tokens=2913, total_tokens=2969, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=2560, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:35,429 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The test script is created. Now I will run this script to check the output of `inspect.signature(Person.objects.bulk_create)`. This will help verify if the fix is effective and the signature is correctly displayed.
+
+<extracted_code_block>
+
+🎬 ACTION
+python3 test_signature.py
+2025-05-25 19:22:35,855 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+Traceback (most recent call last):
+  File "/testbed/test_signature.py", line 2, in <module>
+    from django.db import models
+  File "/testbed/django/db/models/__init__.py", line 46, in <module>
+    from django.db.models.manager import Manager
+  File "/testbed/django/db/models/manager.py", line 88
+    return manager_method
+    ^
+SyntaxError: invalid syntax
+
+</observation>
+2025-05-25 19:22:35,856 - INFO - swea-agent-django__django-15731 - ========================= STEP 8 =========================
+2025-05-25 19:22:38,724 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDY1x4THPrItSBFkOtFVC0EbVTg', created=1748200956, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: The syntax error is caused by the decorator `@functools.wraps(method)` being placed incorrectly. In Python, decorators must be placed immediately before the function definition they decorate. Currently, the decorator is placed after the function definition line, which is invalid syntax. I need to move the `@functools.wraps(method)` decorator to be immediately before the `def manager_method(self, *args, **kwargs):` line (line 85). Also, I will ensure that the manual docstring assignment line is removed.\n\nI will fix this by editing lines 85-88 to move the decorator correctly.\n\n```bash\nsed -i '84,89c\\\n        def create_method(name, method):\\\n            @functools.wraps(method)\\\n            def manager_method(self, *args, **kwargs):\\\n                return getattr(self.get_queryset(), name)(*args, **kwargs)\\\n            return manager_method' django/db/models/manager.py\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=199, prompt_tokens=3078, total_tokens=3277, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=2944, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:38,725 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The syntax error is caused by the decorator `@functools.wraps(method)` being placed incorrectly. In Python, decorators must be placed immediately before the function definition they decorate. Currently, the decorator is placed after the function definition line, which is invalid syntax. I need to move the `@functools.wraps(method)` decorator to be immediately before the `def manager_method(self, *args, **kwargs):` line (line 85). Also, I will ensure that the manual docstring assignment line is removed.
+
+I will fix this by editing lines 85-88 to move the decorator correctly.
+
+<extracted_code_block>
+
+🎬 ACTION
+sed -i '84,89c\
+        def create_method(name, method):\
+            @functools.wraps(method)\
+            def manager_method(self, *args, **kwargs):\
+                return getattr(self.get_queryset(), name)(*args, **kwargs)\
+            return manager_method' django/db/models/manager.py
+2025-05-25 19:22:38,838 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:38,840 - INFO - swea-agent-django__django-15731 - ========================= STEP 9 =========================
+2025-05-25 19:22:40,211 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDbFOwP41WI3b6Y86V5dmhZDyQW', created=1748200959, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_6f2eabb9a5', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: The decorator is now correctly placed immediately before the `manager_method` function definition, and the manual docstring assignment is removed. I will verify the change by printing the relevant lines again to confirm the decorator placement and function definition are correct.\n\n```bash\nnl -ba django/db/models/manager.py | sed -n '80,95p'\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=74, prompt_tokens=3303, total_tokens=3377, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=2304, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:40,212 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The decorator is now correctly placed immediately before the `manager_method` function definition, and the manual docstring assignment is removed. I will verify the change by printing the relevant lines again to confirm the decorator placement and function definition are correct.
+
+<extracted_code_block>
+
+🎬 ACTION
+nl -ba django/db/models/manager.py | sed -n '80,95p'
+2025-05-25 19:22:40,329 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+    80	        return []
+    81	
+    82	    @classmethod
+    83	    def _get_queryset_methods(cls, queryset_class):
+    84	        def create_method(name, method):
+    85	            @functools.wraps(method)
+    86	            def manager_method(self, *args, **kwargs):
+    87	                return getattr(self.get_queryset(), name)(*args, **kwargs)
+    88	            return manager_method
+    89	        new_methods = {}
+    90	        for name, method in inspect.getmembers(
+    91	            queryset_class, predicate=inspect.isfunction
+    92	        ):
+    93	            # Only copy missing methods.
+    94	            if hasattr(cls, name):
+    95	                continue
+
+</observation>
+2025-05-25 19:22:40,331 - INFO - swea-agent-django__django-15731 - ========================= STEP 10 =========================
+2025-05-25 19:22:42,455 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDcds7AVcI0RMdphOiqHMFxQnE5', created=1748200960, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: The decorator is now correctly placed immediately before the `manager_method` function definition, and the manual docstring assignment is removed. I will now rerun the test script to check if the signature of `Person.objects.bulk_create` is correctly displayed, indicating the fix works.\n\n```bash\npython3 test_signature.py\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=68, prompt_tokens=3553, total_tokens=3621, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=3200, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:42,456 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The decorator is now correctly placed immediately before the `manager_method` function definition, and the manual docstring assignment is removed. I will now rerun the test script to check if the signature of `Person.objects.bulk_create` is correctly displayed, indicating the fix works.
+
+<extracted_code_block>
+
+🎬 ACTION
+python3 test_signature.py
+2025-05-25 19:22:42,716 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+Traceback (most recent call last):
+  File "/testbed/test_signature.py", line 4, in <module>
+    class Person(models.Model):
+  File "/testbed/django/db/models/base.py", line 127, in __new__
+    app_config = apps.get_containing_app_config(module)
+  File "/testbed/django/apps/registry.py", line 260, in get_containing_app_config
+    self.check_apps_ready()
+  File "/testbed/django/apps/registry.py", line 137, in check_apps_ready
+    settings.INSTALLED_APPS
+  File "/testbed/django/conf/__init__.py", line 92, in __getattr__
+    self._setup(name)
+  File "/testbed/django/conf/__init__.py", line 72, in _setup
+    raise ImproperlyConfigured(
+django.core.exceptions.ImproperlyConfigured: Requested setting INSTALLED_APPS, but settings are not configured. You must either define the environment variable DJANGO_SETTINGS_MODULE or call settings.configure() before accessing settings.
+
+</observation>
+2025-05-25 19:22:42,718 - INFO - swea-agent-django__django-15731 - ========================= STEP 11 =========================
+2025-05-25 19:22:46,957 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDeQnF6zDnonFGPT32YnRobQzJG', created=1748200962, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: The error indicates that Django settings are not configured, which is required to use Django models. To run this test script, I need to set up a minimal Django environment with settings configured. I will create a minimal Django settings module in a file `test_settings.py` and set the environment variable `DJANGO_SETTINGS_MODULE` to point to it before running the test script.\n\nFirst, I will create `test_settings.py` with minimal settings including `INSTALLED_APPS` and database configuration using SQLite in-memory.\n\nThen, I will modify the test script to set the environment variable `DJANGO_SETTINGS_MODULE` before importing Django models.\n\nI will do these steps now.\n\n```bash\ncat <<'EOF' > test_settings.py\nSECRET_KEY = 'dummy'\nINSTALLED_APPS = [\n    'django.contrib.contenttypes',\n    'django.contrib.auth',\n]\nDATABASES = {\n    'default': {\n        'ENGINE': 'django.db.backends.sqlite3',\n        'NAME': ':memory:',\n    }\n}\nEOF\n\ncat <<'EOF' > test_signature.py\nimport os\nos.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'\n\nimport django\ndjango.setup()\n\nimport inspect\nfrom django.db import models\n\nclass Person(models.Model):\n    name = models.CharField(max_length=100)\n\nprint(inspect.signature(Person.objects.bulk_create))\nEOF\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=277, prompt_tokens=3855, total_tokens=4132, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=3584, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:46,958 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The error indicates that Django settings are not configured, which is required to use Django models. To run this test script, I need to set up a minimal Django environment with settings configured. I will create a minimal Django settings module in a file `test_settings.py` and set the environment variable `DJANGO_SETTINGS_MODULE` to point to it before running the test script.
+
+First, I will create `test_settings.py` with minimal settings including `INSTALLED_APPS` and database configuration using SQLite in-memory.
+
+Then, I will modify the test script to set the environment variable `DJANGO_SETTINGS_MODULE` before importing Django models.
+
+I will do these steps now.
+
+<extracted_code_block>
+
+🎬 ACTION
+cat <<'EOF' > test_settings.py
+SECRET_KEY = 'dummy'
+INSTALLED_APPS = [
+    'django.contrib.contenttypes',
+    'django.contrib.auth',
+]
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': ':memory:',
+    }
+}
+EOF
+
+cat <<'EOF' > test_signature.py
+import os
+os.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'
+
+import django
+django.setup()
+
+import inspect
+from django.db import models
+
+class Person(models.Model):
+    name = models.CharField(max_length=100)
+
+print(inspect.signature(Person.objects.bulk_create))
+EOF
+2025-05-25 19:22:47,177 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:47,179 - INFO - swea-agent-django__django-15731 - ========================= STEP 12 =========================
+2025-05-25 19:22:48,778 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDjbBtH5MxTfEaK3bGHBX3p6MCW', created=1748200967, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_71b9d4b387', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: I have created a minimal Django settings file and updated the test script to configure Django settings and call `django.setup()` before using the models. Now I will run the test script again to check if the signature of `Person.objects.bulk_create` is correctly displayed.\n\n```bash\npython3 test_signature.py\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=66, prompt_tokens=4158, total_tokens=4224, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=2816, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:48,779 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: I have created a minimal Django settings file and updated the test script to configure Django settings and call `django.setup()` before using the models. Now I will run the test script again to check if the signature of `Person.objects.bulk_create` is correctly displayed.
+
+<extracted_code_block>
+
+🎬 ACTION
+python3 test_signature.py
+2025-05-25 19:22:49,234 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+Traceback (most recent call last):
+  File "/testbed/test_signature.py", line 10, in <module>
+    class Person(models.Model):
+  File "/testbed/django/db/models/base.py", line 132, in __new__
+    raise RuntimeError(
+RuntimeError: Model class __main__.Person doesn't declare an explicit app_label and isn't in an application in INSTALLED_APPS.
+
+</observation>
+2025-05-25 19:22:49,237 - INFO - swea-agent-django__django-15731 - ========================= STEP 13 =========================
+2025-05-25 19:22:51,562 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDlAeKMx8NvvLPSFf07h8vQ1tGL', created=1748200969, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: Django requires models to be part of an installed app or to have an explicit `app_label` in their Meta class. Since `Person` is defined in the script and not part of any app, I need to add a Meta class with `app_label` to the `Person` model to avoid this error.\n\nI will update the `test_signature.py` script to add a Meta class with `app_label = \'tests\'` to the `Person` model.\n\n```bash\nsed -i \'/class Person(models.Model):/a\\    class Meta:\\n        app_label = "tests"\' test_signature.py\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=130, prompt_tokens=4322, total_tokens=4452, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=4096, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:51,562 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: Django requires models to be part of an installed app or to have an explicit `app_label` in their Meta class. Since `Person` is defined in the script and not part of any app, I need to add a Meta class with `app_label` to the `Person` model to avoid this error.
+
+I will update the `test_signature.py` script to add a Meta class with `app_label = 'tests'` to the `Person` model.
+
+<extracted_code_block>
+
+🎬 ACTION
+sed -i '/class Person(models.Model):/a\    class Meta:\n        app_label = "tests"' test_signature.py
+2025-05-25 19:22:51,677 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:51,680 - INFO - swea-agent-django__django-15731 - ========================= STEP 14 =========================
+2025-05-25 19:22:53,044 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDnCAmK6fcvuPETFpv6AMoRsKRb', created=1748200971, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content="THOUGHT: The `Person` model now has an explicit `app_label` to satisfy Django's requirement. I will rerun the test script to check if the signature of `Person.objects.bulk_create` is correctly displayed.\n\n```bash\npython3 test_signature.py\n```", role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=56, prompt_tokens=4478, total_tokens=4534, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=4352, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:53,045 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The `Person` model now has an explicit `app_label` to satisfy Django's requirement. I will rerun the test script to check if the signature of `Person.objects.bulk_create` is correctly displayed.
+
+<extracted_code_block>
+
+🎬 ACTION
+python3 test_signature.py
+2025-05-25 19:22:53,327 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+(objs, batch_size=None, ignore_conflicts=False, update_conflicts=False, update_fields=None, unique_fields=None)
+
+</observation>
+2025-05-25 19:22:53,330 - INFO - swea-agent-django__django-15731 - ========================= STEP 15 =========================
+2025-05-25 19:22:55,259 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDpOAI0chniNrbhq9y7NsiHE5W4', created=1748200973, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_71b9d4b387', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: The output shows the correct signature for `Person.objects.bulk_create`, which means the fix using `functools.wraps` is working as expected. The issue described in the PR is resolved. Now I will clean up by removing the test script and the temporary settings file.\n\n```bash\nrm test_signature.py test_settings.py\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=71, prompt_tokens=4575, total_tokens=4646, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=4096, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:55,260 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The output shows the correct signature for `Person.objects.bulk_create`, which means the fix using `functools.wraps` is working as expected. The issue described in the PR is resolved. Now I will clean up by removing the test script and the temporary settings file.
+
+<extracted_code_block>
+
+🎬 ACTION
+rm test_signature.py test_settings.py
+2025-05-25 19:22:55,374 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<warning>
+Your last command ran successfully and did not produce any output.
+</warning>
+2025-05-25 19:22:55,378 - INFO - swea-agent-django__django-15731 - ========================= STEP 16 =========================
+2025-05-25 19:22:56,624 - INFO - swea-lm-django__django-15731 - Response: ModelResponse(id='chatcmpl-BbBDr20jj5lxlHJgk4hc3J4ZkNNcn', created=1748200975, model='gpt-4.1-mini-2025-04-14', object='chat.completion', system_fingerprint='fp_79b79be41f', choices=[Choices(finish_reason='stop', index=0, message=Message(content='THOUGHT: The cleanup is done. The fix is implemented and verified successfully. I will now submit the changes.\n\n```bash\nsubmit\n```', role='assistant', tool_calls=None, function_call=None, provider_specific_fields={'refusal': None}, annotations=[]))], usage=Usage(completion_tokens=30, prompt_tokens=4672, total_tokens=4702, completion_tokens_details=CompletionTokensDetailsWrapper(accepted_prediction_tokens=0, audio_tokens=0, reasoning_tokens=0, rejected_prediction_tokens=0, text_tokens=None), prompt_tokens_details=PromptTokensDetailsWrapper(audio_tokens=0, cached_tokens=4480, text_tokens=None, image_tokens=None)), service_tier='default')
+2025-05-25 19:22:56,626 - INFO - swea-agent-django__django-15731 - 💭 THOUGHT
+THOUGHT: The cleanup is done. The fix is implemented and verified successfully. I will now submit the changes.
+
+<extracted_code_block>
+
+🎬 ACTION
+submit
+2025-05-25 19:22:56,784 - INFO - swea-agent-django__django-15731 - Found submission: diff --git a/django/db/models/manager.py b/django/db/models/manager.py
+index e37e56cd17..d52f039c36 100644
+--- a/django/db/models/manager.py
++++ b/django/db/models/manager.py
+@@ -1,3 +1,4 @@
++import functools
+ import copy
+ import inspect
+ from importlib import import_module
+@@ -81,13 +82,10 @@ class BaseManager:
+     @classmethod
+     def _get_queryset_methods(cls, queryset_class):
+         def create_method(name, method):
++            @functools.wraps(method)
+             def manager_method(self, *args, **kwargs):
+                 return getattr(self.get_queryset(), name)(*args, **kwargs)
+-
+-            manager_method.__name__ = method.__name__
+-            manager_method.__doc__ = method.__doc__
+             return manager_method
+-
+         new_methods = {}
+         for name, method in inspect.getmembers(
+             queryset_class, predicate=inspect.isfunction
+
+2025-05-25 19:22:56,784 - INFO - swea-agent-django__django-15731 - 🤖 MODEL INPUT
+<observation>
+diff --git a/django/db/models/manager.py b/django/db/models/manager.py
+index e37e56cd17..d52f039c36 100644
+--- a/django/db/models/manager.py
++++ b/django/db/models/manager.py
+@@ -1,3 +1,4 @@
++import functools
+ import copy
+ import inspect
+ from importlib import import_module
+@@ -81,13 +82,10 @@ class BaseManager:
+     @classmethod
+     def _get_queryset_methods(cls, queryset_class):
+         def create_method(name, method):
++            @functools.wraps(method)
+             def manager_method(self, *args, **kwargs):
+                 return getattr(self.get_queryset(), name)(*args, **kwargs)
+-
+-            manager_method.__name__ = method.__name__
+-            manager_method.__doc__ = method.__doc__
+             return manager_method
+-
+         new_methods = {}
+         for name, method in inspect.getmembers(
+             queryset_class, predicate=inspect.isfunction
+
+</observation>
+2025-05-25 19:22:56,791 - INFO - swea-agent-django__django-15731 - Trajectory saved to /home/carlosejimenez/GitHub/swe-agent/trajectories/carlosejimenez/basic__gpt-4.1-mini-2025-04-14__t-0.00__p-1.00__c-3.00___swe_bench_verified_test__run_2/django__django-15731/django__django-15731.traj
+2025-05-25 19:22:56,792 - INFO - swea-env-django__django-15731 - Beginning environment shutdown...
