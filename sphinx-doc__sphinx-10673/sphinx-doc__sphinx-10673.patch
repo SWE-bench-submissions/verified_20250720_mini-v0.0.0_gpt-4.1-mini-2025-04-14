@@ -1,0 +1,130 @@
+diff --git a/django/template/context.py b/django/template/context.py
+index 8f349a3a96..ec8d6ebe06 100644
+--- a/django/template/context.py
++++ b/django/template/context.py
+@@ -37,6 +37,8 @@ class BaseContext:
+     def __copy__(self):
+         duplicate = copy(super())
+         duplicate.dicts = self.dicts[:]
++        duplicate.autoescape = self.autoescape
++        duplicate.autoescape = self.autoescape
+         return duplicate
+ 
+     def __repr__(self):
+@@ -158,6 +160,8 @@ class Context(BaseContext):
+     def __copy__(self):
+         duplicate = super().__copy__()
+         duplicate.render_context = copy(self.render_context)
++        duplicate.autoescape = self.autoescape
++        duplicate.autoescape = self.autoescape
+         return duplicate
+ 
+     def update(self, other_dict):
+diff --git a/django/template/engine.py b/django/template/engine.py
+index dfaa67ba12..ddad5f669e 100644
+--- a/django/template/engine.py
++++ b/django/template/engine.py
+@@ -4,7 +4,8 @@ from django.core.exceptions import ImproperlyConfigured
+ from django.utils.functional import cached_property
+ from django.utils.module_loading import import_string
+ 
+-from .base import Context, Template
++from .base import Template
++from .context import Context
+ from .context import _builtin_context_processors
+ from .exceptions import TemplateDoesNotExist
+ from .library import import_library
+@@ -31,6 +32,8 @@ class Engine:
+             if not debug:
+                 loaders = [('django.template.loaders.cached.Loader', loaders)]
+         else:
++            print("New Context autoescape:", self.autoescape)
++            print("New Context autoescape:", self.autoescape)
+             if app_dirs:
+                 raise ImproperlyConfigured(
+                     "app_dirs must not be set when loaders is defined.")
+@@ -109,12 +112,16 @@ class Engine:
+         if isinstance(loader, (tuple, list)):
+             loader, *args = loader
+         else:
++            print("New Context autoescape:", self.autoescape)
++            print("New Context autoescape:", self.autoescape)
+             args = []
+ 
+         if isinstance(loader, str):
+             loader_class = import_string(loader)
+             return loader_class(self, *args)
+         else:
++            print("New Context autoescape:", self.autoescape)
++            print("New Context autoescape:", self.autoescape)
+             raise ImproperlyConfigured(
+                 "Invalid value in template loaders configuration: %r" % loader)
+ 
+@@ -147,6 +154,8 @@ class Engine:
+         return template
+ 
+     def render_to_string(self, template_name, context=None):
++        print("Context type:", type(context))
++        print("Engine autoescape:", self.autoescape)
+         """
+         Render the template specified by template_name with the given context.
+         For use in Django's test suite.
+@@ -154,12 +163,18 @@ class Engine:
+         if isinstance(template_name, (list, tuple)):
+             t = self.select_template(template_name)
+         else:
++            print("New Context autoescape:", self.autoescape)
++            print("New Context autoescape:", self.autoescape)
+             t = self.get_template(template_name)
+         # Django < 1.8 accepted a Context in `context` even though that's
+         # unintended. Preserve this ability but don't rewrap `context`.
+         if isinstance(context, Context):
++            print("Context autoescape:", context.autoescape)
++            print("Context autoescape:", context.autoescape)
+             return t.render(context)
+         else:
++            print("New Context autoescape:", self.autoescape)
++            print("New Context autoescape:", self.autoescape)
+             return t.render(Context(context))
+ 
+     def select_template(self, template_name_list):
+diff --git a/templates/test_template.html b/templates/test_template.html
+new file mode 100644
+index 0000000000..4ce626e9be
+--- /dev/null
++++ b/templates/test_template.html
+@@ -0,0 +1 @@
++Hello {{ name }}!
+diff --git a/test_render_to_string.py b/test_render_to_string.py
+new file mode 100644
+index 0000000000..5777a19c6b
+--- /dev/null
++++ b/test_render_to_string.py
+@@ -0,0 +1,8 @@
++from django.template.engine import Engine
++from django.template import Context
++
++template_string = "Hello {{ name }}!"
++engine = Engine(autoescape=False)
++template = engine.from_string(template_string)
++output = template.render(Context({'name': '<b>World</b>'}, autoescape=engine.autoescape))
++print(output)
+diff --git a/test_render_to_string_with_file.py b/test_render_to_string_with_file.py
+new file mode 100644
+index 0000000000..6bcb5ac25c
+--- /dev/null
++++ b/test_render_to_string_with_file.py
+@@ -0,0 +1,13 @@
++from django.template.engine import Engine
++from django.template.context import Context
++
++engine = Engine(dirs=['templates'], autoescape=False)
++output = engine.render_to_string('test_template.html', {'name': '<b>World</b>'})
++print(output)
++
++# Additional test to check autoescape attribute in context
++template = engine.get_template('test_template.html')
++context = {'name': '<b>World</b>'}
++ctx = Context(context, autoescape=engine.autoescape)
++print("Context autoescape in test:", ctx.autoescape)
++print(template.render(ctx))

@@ -1,0 +1,228 @@
+diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py
+index d17232e4ec..6e1ecf404e 100644
+--- a/django/db/migrations/operations/models.py
++++ b/django/db/migrations/operations/models.py
+@@ -953,21 +953,36 @@ class RenameIndex(IndexOperation):
+                         ", ".join(columns),
+                     )
+                 )
+-            old_index = models.Index(
+-                fields=self.old_fields,
+-                name=matching_index_name[0],
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        if self.old_fields:
++            model = to_state.apps.get_model(app_label, self.model_name)
++            columns = [
++                model._meta.get_field(field).column for field in self.old_fields
++            ]
++            matching_index_name = schema_editor._constraint_names(
++                model, column_names=columns, index=True
+             )
+-        else:
+-            from_model_state = from_state.models[app_label, self.model_name_lower]
+-            old_index = from_model_state.get_index_by_name(self.old_name)
++            if len(matching_index_name) != 1:
++                raise ValueError(
++                    "Found wrong number (%s) of indexes for %s(%s)." % (
++                        len(matching_index_name), model._meta.db_table, ", ".join(columns)
++                    )
++                )
++            current_index = models.Index(fields=self.old_fields, name=matching_index_name[0])
+ 
+-        to_model_state = to_state.models[app_label, self.model_name_lower]
+-        new_index = to_model_state.get_index_by_name(self.new_name)
+-        schema_editor.rename_index(model, old_index, new_index)
++            from_model = from_state.apps.get_model(app_label, self.model_name)
++            old_matching_index_name = schema_editor._constraint_names(
++                from_model, column_names=columns, index=True
++            )
++            if len(old_matching_index_name) != 1:
++                raise ValueError(
++                    "Found wrong number (%s) of indexes for %s(%s)." % (
++                        len(old_matching_index_name), from_model._meta.db_table, ", ".join(columns)
++                    )
++                )
++            old_index = models.Index(fields=self.old_fields, name=old_matching_index_name[0])
+ 
+-    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+-        if self.old_fields:
+-            # Backward operation with unnamed index is a no-op.
++            schema_editor.rename_index(model, current_index, old_index)
+             return
+ 
+         self.new_name_lower, self.old_name_lower = (
+@@ -978,6 +993,7 @@ class RenameIndex(IndexOperation):
+ 
+         self.database_forwards(app_label, schema_editor, from_state, to_state)
+ 
++
+         self.new_name_lower, self.old_name_lower = (
+             self.old_name_lower,
+             self.new_name_lower,
+diff --git a/renameindex_fix.patch b/renameindex_fix.patch
+new file mode 100644
+index 0000000000..618e1404e9
+--- /dev/null
++++ b/renameindex_fix.patch
+@@ -0,0 +1,54 @@
++--- a/django/db/migrations/operations/models.py
+++++ b/django/db/migrations/operations/models.py
++@@ -956,14 +956,38 @@
++-    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++-        if self.old_fields:
++-            # Backward operation with unnamed index is a no-op.
++-            return
++-
++-        self.new_name_lower, self.old_name_lower = (
++-            self.old_name_lower,
++-            self.new_name_lower,
++-        )
++-        self.new_name, self.old_name = self.old_name, self.new_name
++-
++-        self.database_forwards(app_label, schema_editor, from_state, to_state)
+++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+++        if self.old_fields:
+++            model = to_state.apps.get_model(app_label, self.model_name)
+++            columns = [
+++                model._meta.get_field(field).column for field in self.old_fields
+++            ]
+++            matching_index_name = schema_editor._constraint_names(
+++                model, column_names=columns, index=True
+++            )
+++            if len(matching_index_name) != 1:
+++                raise ValueError(
+++                    "Found wrong number (%s) of indexes for %s(%s)." % (
+++                        len(matching_index_name), model._meta.db_table, ", ".join(columns)
+++                    )
+++                )
+++            current_index = models.Index(fields=self.old_fields, name=matching_index_name[0])
+++
+++            from_model = from_state.apps.get_model(app_label, self.model_name)
+++            old_matching_index_name = schema_editor._constraint_names(
+++                from_model, column_names=columns, index=True
+++            )
+++            if len(old_matching_index_name) != 1:
+++                raise ValueError(
+++                    "Found wrong number (%s) of indexes for %s(%s)." % (
+++                        len(old_matching_index_name), from_model._meta.db_table, ", ".join(columns)
+++                    )
+++                )
+++            old_index = models.Index(fields=self.old_fields, name=old_matching_index_name[0])
+++
+++            schema_editor.rename_index(model, current_index, old_index)
+++            return
+++
+++        self.new_name_lower, self.old_name_lower = (
+++            self.old_name_lower,
+++            self.new_name_lower,
+++        )
+++        self.new_name, self.old_name = self.old_name, self.new_name
+++
+++        self.database_forwards(app_label, schema_editor, from_state, to_state)
+diff --git a/run_tests.py b/run_tests.py
+new file mode 100644
+index 0000000000..7c3acf2feb
+--- /dev/null
++++ b/run_tests.py
+@@ -0,0 +1,16 @@
++import os
++import django
++from django.test.utils import get_runner
++from django.conf import settings
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.i18n.sampleproject.sampleproject.settings'
++django.setup()
++
++if 'tests.migrations' not in settings.INSTALLED_APPS:
++    settings.INSTALLED_APPS += ('tests.migrations',)
++
++TestRunner = get_runner(settings)
++test_runner = TestRunner()
++failures = test_runner.run_tests(['tests.migrations.test_operations'])
++if failures:
++    exit(1)
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..8b528288cf
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,15 @@
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'tests.migrations',
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++
++SECRET_KEY = 'test'
++USE_TZ = False
+diff --git a/tests/migrations/models.py b/tests/migrations/models.py
+index 0d728561d0..c01c13258b 100644
+--- a/tests/migrations/models.py
++++ b/tests/migrations/models.py
+@@ -6,12 +6,11 @@ class CustomModelBase(models.base.ModelBase):
+     pass
+ 
+ 
+-class ModelWithCustomBase(models.Model, metaclass=CustomModelBase):
+-    pass
++    class Meta:
++        app_label = "tests_migrations"
+ 
++    pass
+ 
+-class UnicodeModel(models.Model):
+-    title = models.CharField("ÚÑÍ¢ÓÐÉ", max_length=20, default="“Ðjáñgó”")
+ 
+     class Meta:
+         # Disable auto loading of this model as we load it on our own
+@@ -31,7 +30,9 @@ class Unserializable:
+     pass
+ 
+ 
+-class UnserializableModel(models.Model):
++    class Meta:
++        app_label = "tests_migrations"
++
+     title = models.CharField(max_length=20, default=Unserializable())
+ 
+     class Meta:
+@@ -40,6 +41,12 @@ class UnserializableModel(models.Model):
+ 
+ 
+ class UnmigratedModel(models.Model):
++    class Meta:
++        app_label = "tests_migrations"
++
++    class Meta:
++        app_label = "tests_migrations"
++
+     """
+     A model that is in a migration-less app (which this app is
+     if its migrations directory has not been repointed)
+@@ -68,3 +75,19 @@ class FoodManager(BaseFoodManager.from_queryset(FoodQuerySet)):
+ 
+ class NoMigrationFoodManager(BaseFoodManager.from_queryset(FoodQuerySet)):
+     pass
++class UnicodeModel(models.Model):
++    class Meta:
++        app_label = "tests_migrations"
++
++    # existing fields and methods here (if any)
++    class Meta:
++        app_label = "tests_migrations"
++class ModelWithCustomBase(models.Model, metaclass=CustomModelBase):
++    class Meta:
++        app_label = "tests_migrations"
++
++    class Meta:
++        app_label = "tests_migrations"
++class UnserializableModel(models.Model):
++    class Meta:
++        app_label = "tests_migrations"

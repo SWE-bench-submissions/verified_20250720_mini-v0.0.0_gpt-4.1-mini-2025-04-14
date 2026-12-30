@@ -1,0 +1,97 @@
+diff --git a/test_search.py b/test_search.py
+new file mode 100644
+index 0000000000..a48ac0ea3d
+--- /dev/null
++++ b/test_search.py
+@@ -0,0 +1,25 @@
++import os
++import django
++from django.test.client import RequestFactory
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++django.setup()
++
++from tests.select_related_regress.models import Client
++from tests.select_related_regress.admin import ClientAdmin
++
++# Create a dummy request object
++request = RequestFactory().get('/admin/tests/select_related_regress/client/')
++
++# Instantiate ClientAdmin
++client_admin = ClientAdmin(Client, admin.site)
++
++# Get initial queryset
++qs = Client.objects.all()
++
++# Perform a search with multiple words
++search_term = "word1 word2 word3 word4"
++qs, may_have_duplicates = client_admin.get_search_results(request, qs, search_term)
++
++print(f"Queryset count: {qs.count()}")
++print(f"May have duplicates: {may_have_duplicates}")
+diff --git a/test_search_simple.py b/test_search_simple.py
+new file mode 100644
+index 0000000000..c911536c53
+--- /dev/null
++++ b/test_search_simple.py
+@@ -0,0 +1,22 @@
++from django.db.models import Q
++from tests.select_related_regress.models import Client
++
++search_fields = ('name', 'name2', 'contact_person', 'clientoffice__name', 'clientoffice__name2')
++search_term = "word1 word2 word3 word4"
++
++search_terms = search_term.split()
++
++query = Q()
++for term in search_terms:
++    or_query = Q()
++    for field in search_fields:
++        if field[0] in ('^', '=', '@'):
++            field_name = field[1:]
++        else:
++            field_name = field
++        or_query |= Q(**{f"{field_name}__icontains": term})
++    query &= or_query
++
++qs = Client.objects.filter(query).distinct()
++
++print(f"Queryset count: {qs.count()}")
+diff --git a/tests/select_related_regress/admin.py b/tests/select_related_regress/admin.py
+new file mode 100644
+index 0000000000..58d1cb80fb
+--- /dev/null
++++ b/tests/select_related_regress/admin.py
+@@ -0,0 +1,32 @@
++from django.contrib import admin
++from .models import Client
++from django.db.models import Q
++
++class ClientAdmin(admin.ModelAdmin):
++    search_fields = ('name', 'name2', 'contact_person', 'clientoffice__name', 'clientoffice__name2')
++
++    def get_search_results(self, request, queryset, search_term):
++        search_fields = self.get_search_fields(request)
++        if not search_fields or not search_term:
++            return queryset, False
++
++        # Split the search term into words
++        search_terms = search_term.split()
++
++        # Build a single Q object for all search terms and fields
++        query = Q()
++        for term in search_terms:
++            or_query = Q()
++            for field in search_fields:
++                # Remove any lookup prefixes (^, =, @)
++                if field[0] in ('^', '=', '@'):
++                    field_name = field[1:]
++                else:
++                    field_name = field
++                or_query |= Q(**{f"{field_name}__icontains": term})
++            query &= or_query
++
++        queryset = queryset.filter(query).distinct()
++        return queryset, True
++
++admin.site.register(Client, ClientAdmin)

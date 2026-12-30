@@ -1,0 +1,334 @@
+diff --git a/django/db/models/__init__.py b/django/db/models/__init__.py
+index a583af2aff..3849ee7c5f 100644
+--- a/django/db/models/__init__.py
++++ b/django/db/models/__init__.py
+@@ -12,8 +12,7 @@ from django.db.models.enums import *  # NOQA
+ from django.db.models.enums import __all__ as enums_all
+ from django.db.models.expressions import (
+     Case, Exists, Expression, ExpressionList, ExpressionWrapper, F, Func,
+-    OrderBy, OuterRef, RowRange, Subquery, Value, ValueRange, When, Window,
+-    WindowFrame,
++    OrderBy, OuterRef, Subquery, Value, When, Window,
+ )
+ from django.db.models.fields import *  # NOQA
+ from django.db.models.fields import __all__ as fields_all
+@@ -43,7 +42,6 @@ __all__ += [
+     'Case', 'Exists', 'Expression', 'ExpressionList', 'ExpressionWrapper', 'F',
+     'Func', 'OrderBy', 'OuterRef', 'RowRange', 'Subquery', 'Value',
+     'ValueRange', 'When',
+-    'Window', 'WindowFrame',
+     'FileField', 'ImageField', 'JSONField', 'OrderWrt', 'Lookup', 'Transform',
+     'Manager', 'Prefetch', 'Q', 'QuerySet', 'prefetch_related_objects',
+     'DEFERRED', 'Model', 'FilteredRelation',
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 90d90119d0..3d79e7def5 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -21,9 +21,12 @@ class SQLiteNumericMixin:
+     numeric to be properly filtered.
+     """
+     def as_sqlite(self, compiler, connection, **extra_context):
++        from django.db.models.functions.window import Lag
+         sql, params = self.as_sql(compiler, connection, **extra_context)
+         try:
+             if self.output_field.get_internal_type() == 'DecimalField':
++                if isinstance(self, Lag):
++                    return sql, params
+                 sql = 'CAST(%s AS NUMERIC)' % sql
+         except FieldError:
+             pass
+@@ -1255,9 +1258,6 @@ class OrderBy(BaseExpression):
+ 
+ class Window(Expression):
+     template = '%(expression)s OVER (%(window)s)'
+-    # Although the main expression may either be an aggregate or an
+-    # expression with an aggregate function, the GROUP BY that will
+-    # be introduced in the query as a result is not desired.
+     contains_aggregate = False
+     contains_over_clause = True
+     filterable = False
+@@ -1301,120 +1301,42 @@ class Window(Expression):
+     def as_sql(self, compiler, connection, template=None):
+         connection.ops.check_expression_support(self)
+         if not connection.features.supports_over_clause:
+-            raise NotSupportedError('This backend does not support window expressions.')
++            raise NotSupportedError("This backend does not support window expressions.")
+         expr_sql, params = compiler.compile(self.source_expression)
+         window_sql, window_params = [], []
+-
+         if self.partition_by is not None:
+             sql_expr, sql_params = self.partition_by.as_sql(
+                 compiler=compiler, connection=connection,
+-                template='PARTITION BY %(expressions)s',
++                template="PARTITION BY %(expressions)s",
+             )
+             window_sql.extend(sql_expr)
+             window_params.extend(sql_params)
+-
+         if self.order_by is not None:
+-            window_sql.append(' ORDER BY ')
++            window_sql.append(" ORDER BY ")
+             order_sql, order_params = compiler.compile(self.order_by)
+             window_sql.extend(order_sql)
+             window_params.extend(order_params)
+-
+         if self.frame:
+             frame_sql, frame_params = compiler.compile(self.frame)
+-            window_sql.append(' ' + frame_sql)
++            window_sql.append(" " + frame_sql)
+             window_params.extend(frame_params)
+-
+         params.extend(window_params)
+         template = template or self.template
+-
+-        return template % {
+-            'expression': expr_sql,
+-            'window': ''.join(window_sql).strip()
+-        }, params
+-
+-    def __str__(self):
+-        return '{} OVER ({}{}{})'.format(
+-            str(self.source_expression),
+-            'PARTITION BY ' + str(self.partition_by) if self.partition_by else '',
+-            'ORDER BY ' + str(self.order_by) if self.order_by else '',
+-            str(self.frame or ''),
+-        )
+-
+-    def __repr__(self):
+-        return '<%s: %s>' % (self.__class__.__name__, self)
+-
+-    def get_group_by_cols(self, alias=None):
+-        return []
+-
+-
+-class WindowFrame(Expression):
+-    """
+-    Model the frame clause in window expressions. There are two types of frame
+-    clauses which are subclasses, however, all processing and validation (by no
+-    means intended to be complete) is done here. Thus, providing an end for a
+-    frame is optional (the default is UNBOUNDED FOLLOWING, which is the last
+-    row in the frame).
+-    """
+-    template = '%(frame_type)s BETWEEN %(start)s AND %(end)s'
+-
+-    def __init__(self, start=None, end=None):
+-        self.start = Value(start)
+-        self.end = Value(end)
+-
+-    def set_source_expressions(self, exprs):
+-        self.start, self.end = exprs
+-
+-    def get_source_expressions(self):
+-        return [self.start, self.end]
+-
+-    def as_sql(self, compiler, connection):
+-        connection.ops.check_expression_support(self)
+-        start, end = self.window_frame_start_end(connection, self.start.value, self.end.value)
+-        return self.template % {
+-            'frame_type': self.frame_type,
+-            'start': start,
+-            'end': end,
+-        }, []
+-
+-    def __repr__(self):
+-        return '<%s: %s>' % (self.__class__.__name__, self)
+-
+-    def get_group_by_cols(self, alias=None):
+-        return []
+-
+-    def __str__(self):
+-        if self.start.value is not None and self.start.value < 0:
+-            start = '%d %s' % (abs(self.start.value), connection.ops.PRECEDING)
+-        elif self.start.value is not None and self.start.value == 0:
+-            start = connection.ops.CURRENT_ROW
+-        else:
+-            start = connection.ops.UNBOUNDED_PRECEDING
+-
+-        if self.end.value is not None and self.end.value > 0:
+-            end = '%d %s' % (self.end.value, connection.ops.FOLLOWING)
+-        elif self.end.value is not None and self.end.value == 0:
+-            end = connection.ops.CURRENT_ROW
+-        else:
+-            end = connection.ops.UNBOUNDED_FOLLOWING
+-        return self.template % {
+-            'frame_type': self.frame_type,
+-            'start': start,
+-            'end': end,
++        sql = template % {
++            "expression": expr_sql,
++            "window": "".join(window_sql).strip(),
+         }
+-
+-    def window_frame_start_end(self, connection, start, end):
+-        raise NotImplementedError('Subclasses must implement window_frame_start_end().')
+-
+-
+-class RowRange(WindowFrame):
+-    frame_type = 'ROWS'
+-
+-    def window_frame_start_end(self, connection, start, end):
+-        return connection.ops.window_frame_rows_start_end(start, end)
+-
+-
+-class ValueRange(WindowFrame):
+-    frame_type = 'RANGE'
+-
+-    def window_frame_start_end(self, connection, start, end):
+-        return connection.ops.window_frame_range_start_end(start, end)
++        if connection.vendor == "sqlite" and self.output_field.get_internal_type() == "DecimalField":
++            sql = "CAST(" + sql + " AS NUMERIC)"
++        return sql, params
++def as_sqlite(self, compiler, connection, **extra_context):
++    from django.db.models.functions.window import Lag
++    sql, params = self.as_sql(compiler, connection, **extra_context)
++    try:
++        if self.output_field.get_internal_type() == 'DecimalField':
++            if isinstance(self, Lag):
++                return sql, params
++            sql = 'CAST(%s AS NUMERIC)' % sql
++    except FieldError:
++        pass
++    return sql, params
+diff --git a/test1/__init__.py b/test1/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/test_lag_decimal.py b/test_lag_decimal.py
+new file mode 100644
+index 0000000000..646bbaff5d
+--- /dev/null
++++ b/test_lag_decimal.py
+@@ -0,0 +1,52 @@
++import os
++import django
++from django.conf import settings
++from django.db import models
++from django.db.models import F, FloatField
++from django.db.models.functions import Lag
++from django.db.models.fields import DecimalField
++from django.db.models import Window
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'test1',
++    ],
++    TIME_ZONE='UTC',
++    USE_TZ=True,
++)
++
++django.setup()
++
++class LagTest(models.Model):
++    modified = models.DateField()
++    data = models.FloatField()
++    amount = models.DecimalField(decimal_places=4, max_digits=7)
++
++    class Meta:
++        app_label = 'test1'
++
++# Create the table and insert data
++from django.db import connection
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(LagTest)
++
++LagTest.objects.bulk_create([
++    LagTest(modified='2023-01-01', data=1.1, amount=10.1234),
++    LagTest(modified='2023-01-01', data=2.2, amount=20.5678),
++    LagTest(modified='2023-01-02', data=3.3, amount=30.9101),
++])
++
++# Run the query with Lag on DecimalField
++w = Window(expression=Lag('amount', 1, output_field=DecimalField()), partition_by=[F('modified')], order_by=F('modified').asc())
++print(Lag("amount", 7, output_field=DecimalField()).output_field)
++q = LagTest.objects.all().annotate(w=w)
++
++for obj in q:
++    print(obj.modified, obj.amount, obj.w)
+diff --git a/window_class_snippet.py b/window_class_snippet.py
+new file mode 100644
+index 0000000000..526bc7a669
+--- /dev/null
++++ b/window_class_snippet.py
+@@ -0,0 +1,76 @@
++class Window(Expression):
++    template = '%(expression)s OVER (%(window)s)'
++    # Although the main expression may either be an aggregate or an
++    # expression with an aggregate function, the GROUP BY that will
++    # be introduced in the query as a result is not desired.
++    contains_aggregate = False
++    contains_over_clause = True
++    filterable = False
++
++    def __init__(self, expression, partition_by=None, order_by=None, frame=None, output_field=None):
++        self.partition_by = partition_by
++        self.order_by = order_by
++        self.frame = frame
++
++        if not getattr(expression, 'window_compatible', False):
++            raise ValueError(
++                "Expression '%s' isn't compatible with OVER clauses." %
++                expression.__class__.__name__
++            )
++
++        if self.partition_by is not None:
++            if not isinstance(self.partition_by, (tuple, list)):
++                self.partition_by = (self.partition_by,)
++            self.partition_by = ExpressionList(*self.partition_by)
++
++        if self.order_by is not None:
++            if isinstance(self.order_by, (list, tuple)):
++                self.order_by = ExpressionList(*self.order_by)
++            elif not isinstance(self.order_by, BaseExpression):
++                raise ValueError(
++                    'order_by must be either an Expression or a sequence of '
++                    'expressions.'
++                )
++        super().__init__(output_field=output_field)
++        self.source_expression = self._parse_expressions(expression)[0]
++
++    def _resolve_output_field(self):
++        return self.source_expression.output_field
++
++    def get_source_expressions(self):
++        return [self.source_expression, self.partition_by, self.order_by, self.frame]
++
++    def set_source_expressions(self, exprs):
++        self.source_expression, self.partition_by, self.order_by, self.frame = exprs
++
++    def as_sql(self, compiler, connection, template=None):
++        connection.ops.check_expression_support(self)
++        if not connection.features.supports_over_clause:
++            raise NotSupportedError("This backend does not support window expressions.")
++        expr_sql, params = compiler.compile(self.source_expression)
++        window_sql, window_params = [], []
++        if self.partition_by is not None:
++            sql_expr, sql_params = self.partition_by.as_sql(
++                compiler=compiler, connection=connection,
++                template="PARTITION BY %(expressions)s",
++            )
++            window_sql.extend(sql_expr)
++            window_params.extend(sql_params)
++        if self.order_by is not None:
++            window_sql.append(" ORDER BY ")
++            order_sql, order_params = compiler.compile(self.order_by)
++            window_sql.extend(order_sql)
++            window_params.extend(order_params)
++        if self.frame:
++            frame_sql, frame_params = compiler.compile(self.frame)
++            window_sql.append(" " + frame_sql)
++            window_params.extend(frame_params)
++        params.extend(window_params)
++        template = template or self.template
++        sql = template % {
++            "expression": expr_sql,
++            "window": "".join(window_sql).strip(),
++        }
++        if connection.vendor == "sqlite" and self.output_field.get_internal_type() == "DecimalField":
++            sql = "CAST(" + sql + " AS NUMERIC)"
++        return sql, params

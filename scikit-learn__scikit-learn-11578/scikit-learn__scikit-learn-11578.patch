@@ -1,0 +1,49 @@
+diff --git a/sklearn/ensemble/iforest.py b/sklearn/ensemble/iforest.py
+index 8a1bd3625..36782b9e8 100644
+--- a/sklearn/ensemble/iforest.py
++++ b/sklearn/ensemble/iforest.py
+@@ -53,6 +53,10 @@ class IsolationForest(BaseBagging, OutlierMixin):
+     Parameters
+     ----------
+     n_estimators : int, optional (default=100)
++        warm_start : bool, optional (default=False)
++            When set to ``True``, reuse the solution of the previous call to fit
++            and add more estimators to the ensemble, otherwise, just fit a whole
++            new forest. See :term:`the Glossary <warm_start>`.
+         The number of base estimators in the ensemble.
+ 
+     max_samples : int or float, optional (default="auto")
+@@ -165,6 +169,7 @@ class IsolationForest(BaseBagging, OutlierMixin):
+     """
+ 
+     def __init__(self,
++                 warm_start=False,
+                  n_estimators=100,
+                  max_samples="auto",
+                  contamination="legacy",
+@@ -186,6 +191,7 @@ class IsolationForest(BaseBagging, OutlierMixin):
+             max_samples=max_samples,
+             max_features=max_features,
+             n_jobs=n_jobs,
++            warm_start=warm_start,
+             random_state=random_state,
+             verbose=verbose)
+ 
+diff --git a/sklearn/ensemble/tests/test_iforest.py b/sklearn/ensemble/tests/test_iforest.py
+index 67ba2d7f9..275e7fe6a 100644
+--- a/sklearn/ensemble/tests/test_iforest.py
++++ b/sklearn/ensemble/tests/test_iforest.py
+@@ -359,3 +359,13 @@ def test_iforest_chunks_works2(
+ ):
+     test_iforest_works(contamination)
+     assert mocked_get_chunk.call_count == n_predict_calls
++
++def test_warm_start_increments_estimators():
++    rng = np.random.RandomState(42)
++    X = rng.randn(100, 5)
++    clf = IsolationForest(n_estimators=10, warm_start=True, random_state=42)
++    clf.fit(X)
++    initial_estimators = len(clf.estimators_)
++    clf.n_estimators += 5
++    clf.fit(X)
++    assert len(clf.estimators_) == initial_estimators + 5, "Warm start did not increment estimators correctly"

@@ -1,0 +1,26 @@
+diff --git a/src/_pytest/logging.py b/src/_pytest/logging.py
+index a4f4214b1..93567e4d1 100644
+--- a/src/_pytest/logging.py
++++ b/src/_pytest/logging.py
+@@ -439,9 +439,21 @@ class LogCaptureFixture:
+         return [r.getMessage() for r in self.records]
+ 
+     def clear(self) -> None:
++
+         """Reset the list of log records and the captured log text."""
++
+         self.handler.reset()
+ 
++        # Clear the stash dictionary lists to keep them in sync with handler.records
++
++        if caplog_records_key in self._item.stash:
++
++            records_dict = self._item.stash[caplog_records_key]
++
++            for when in list(records_dict.keys()):
++
++                records_dict[when] = self.handler.records
++
+     def set_level(self, level: Union[int, str], logger: Optional[str] = None) -> None:
+         """Set the level of a logger for the duration of a test.
+ 

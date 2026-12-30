@@ -1,0 +1,767 @@
+diff --git a/combine_by_coords_backup.py b/combine_by_coords_backup.py
+new file mode 100644
+index 00000000..4608f33d
+--- /dev/null
++++ b/combine_by_coords_backup.py
+@@ -0,0 +1,151 @@
++def combine_by_coords(datasets, compat='no_conflicts', data_vars='all',
++                      coords='different', fill_value=dtypes.NA):
++    """
++    Attempt to auto-magically combine the given datasets into one by using
++    dimension coordinates.
++
++    This method attempts to combine a group of datasets along any number of
++    dimensions into a single entity by inspecting coords and metadata and using
++    a combination of concat and merge.
++
++    Will attempt to order the datasets such that the values in their dimension
++    coordinates are monotonic along all dimensions. If it cannot determine the
++    order in which to concatenate the datasets, it will raise a ValueError.
++    Non-coordinate dimensions will be ignored, as will any coordinate
++    dimensions which do not vary between each dataset.
++
++    Aligns coordinates, but different variables on datasets can cause it
++    to fail under some scenarios. In complex cases, you may need to clean up
++    your data and use concat/merge explicitly (also see `manual_combine`).
++
++    Works well if, for example, you have N years of data and M data variables,
++    and each combination of a distinct time period and set of data variables is
++    saved as its own dataset. Also useful for if you have a simulation which is
++    parallelized in multiple dimensions, but has global coordinates saved in
++    each file specifying the positions of points within the global domain.
++
++    Parameters
++    ----------
++    datasets : sequence of xarray.Dataset
++        Dataset objects to combine.
++    compat : {'identical', 'equals', 'broadcast_equals',
++              'no_conflicts'}, optional
++        String indicating how to compare variables of the same name for
++        potential conflicts:
++
++        - 'broadcast_equals': all values must be equal when variables are
++          broadcast against each other to ensure common dimensions.
++        - 'equals': all values and dimensions must be the same.
++        - 'identical': all values, dimensions and attributes must be the
++          same.
++        - 'no_conflicts': only values which are not null in both datasets
++          must be equal. The returned dataset then contains the combination
++          of all non-null values.
++    data_vars : {'minimal', 'different', 'all' or list of str}, optional
++        Details are in the documentation of concat
++    coords : {'minimal', 'different', 'all' or list of str}, optional
++        Details are in the documentation of concat
++    fill_value : scalar, optional
++        Value to use for newly missing values
++
++    Returns
++    -------
++    combined : xarray.Dataset
++
++    See also
++    --------
++    concat
++    merge
++    combine_nested
++
++    Examples
++    --------
++
++    Combining two datasets using their common dimension coordinates. Notice
++    they are concatenated based on the values in their dimension coordinates,
++    not on their position in the list passed to `combine_by_coords`.
++
++    >>> x1
++    <xarray.Dataset>
++    Dimensions:         (x: 3)
++    Coords:
++      * position        (x) int64   0 1 2
++    Data variables:
++        temperature     (x) float64 11.04 23.57 20.77 ...
++
++    >>> x2
++    <xarray.Dataset>
++    Dimensions:         (x: 3)
++    Coords:
++      * position        (x) int64   3 4 5
++    Data variables:
++        temperature     (x) float64 6.97 8.13 7.42 ...
++
++    >>> combined = xr.combine_by_coords([x2, x1])
++    <xarray.Dataset>
++    Dimensions:         (x: 6)
++    Coords:
++      * position        (x) int64   0 1 2 3 4 5
++    Data variables:
++        temperature     (x) float64 11.04 23.57 20.77 ...
++    """
++
++    # Group by data vars
++    sorted_datasets = sorted(datasets, key=vars_as_keys)
++    grouped_by_vars = itertools.groupby(sorted_datasets, key=vars_as_keys)
++
++    # Perform the multidimensional combine on each group of data variables
++    # before merging back together
++    concatenated_grouped_by_data_vars = []
++    for vars, datasets_with_same_vars in grouped_by_vars:
++        combined_ids, concat_dims = _infer_concat_order_from_coords(
++            list(datasets_with_same_vars))
++
++        _check_shape_tile_ids(combined_ids)
++
++        # Concatenate along all of concat_dims one by one to create single ds
++        concatenated = _combine_nd(combined_ids, concat_dims=concat_dims,
++                                   data_vars=data_vars, coords=coords,
++                                   fill_value=fill_value)
++
++        # Check the overall coordinates are monotonically increasing
++        for dim in concatenated.dims:
++            if dim in concatenated:
++                indexes = concatenated.indexes.get(dim)
++                if not (indexes.is_monotonic_increasing
++                        or indexes.is_monotonic_decreasing):
++                    raise ValueError("Resulting object does not have monotonic"
++                                     " global indexes along dimension {}"
++                                     .format(dim))
++        concatenated_grouped_by_data_vars.append(concatenated)
++
++    return merge(concatenated_grouped_by_data_vars, compat=compat,
++                 fill_value=fill_value)
++
++
++# Everything beyond here is only needed until the deprecation cycle in #2616
++# is completed
++
++
++_CONCAT_DIM_DEFAULT = '__infer_concat_dim__'
++
++
++def auto_combine(datasets, concat_dim='_not_supplied', compat='no_conflicts',
++                 data_vars='all', coords='different', fill_value=dtypes.NA,
++                 from_openmfds=False):
++    """
++    Attempt to auto-magically combine the given datasets into one.
++
++    This entire function is deprecated in favour of ``combine_nested`` and
++    ``combine_by_coords``.
++
++    This method attempts to combine a list of datasets into a single entity by
++    inspecting metadata and using a combination of concat and merge.
++    It does not concatenate along more than one dimension or sort data under
++    any circumstances. It does align coordinates, but different variables on
++    datasets can cause it to fail under some scenarios. In complex cases, you
++    may need to clean up your data and use ``concat``/``merge`` explicitly.
++    ``auto_combine`` works well if you have N years of data and M data
++    variables, and each combination of a distinct time period and set of data
++    variables is saved its own dataset.
++
+diff --git a/combine_by_coords_backup_head.py b/combine_by_coords_backup_head.py
+new file mode 100644
+index 00000000..57139e0c
+--- /dev/null
++++ b/combine_by_coords_backup_head.py
+@@ -0,0 +1,51 @@
++def combine_by_coords(datasets, compat='no_conflicts', data_vars='all',
++                      coords='different', fill_value=dtypes.NA):
++    """
++    Attempt to auto-magically combine the given datasets into one by using
++    dimension coordinates.
++
++    This method attempts to combine a group of datasets along any number of
++    dimensions into a single entity by inspecting coords and metadata and using
++    a combination of concat and merge.
++
++    Will attempt to order the datasets such that the values in their dimension
++    coordinates are monotonic along all dimensions. If it cannot determine the
++    order in which to concatenate the datasets, it will raise a ValueError.
++    Non-coordinate dimensions will be ignored, as will any coordinate
++    dimensions which do not vary between each dataset.
++
++    Aligns coordinates, but different variables on datasets can cause it
++    to fail under some scenarios. In complex cases, you may need to clean up
++    your data and use concat/merge explicitly (also see `manual_combine`).
++
++    Works well if, for example, you have N years of data and M data variables,
++    and each combination of a distinct time period and set of data variables is
++    saved as its own dataset. Also useful for if you have a simulation which is
++    parallelized in multiple dimensions, but has global coordinates saved in
++    each file specifying the positions of points within the global domain.
++
++    Parameters
++    ----------
++    datasets : sequence of xarray.Dataset
++        Dataset objects to combine.
++    compat : {'identical', 'equals', 'broadcast_equals',
++              'no_conflicts'}, optional
++        String indicating how to compare variables of the same name for
++        potential conflicts:
++
++        - 'broadcast_equals': all values must be equal when variables are
++          broadcast against each other to ensure common dimensions.
++        - 'equals': all values and dimensions must be the same.
++        - 'identical': all values, dimensions and attributes must be the
++          same.
++        - 'no_conflicts': only values which are not null in both datasets
++          must be equal. The returned dataset then contains the combination
++          of all non-null values.
++    data_vars : {'minimal', 'different', 'all' or list of str}, optional
++        Details are in the documentation of concat
++    coords : {'minimal', 'different', 'all' or list of str}, optional
++        Details are in the documentation of concat
++    fill_value : scalar, optional
++        Value to use for newly missing values
++
++    Returns
+diff --git a/misplaced_docstring.py b/misplaced_docstring.py
+new file mode 100644
+index 00000000..e25d9b77
+--- /dev/null
++++ b/misplaced_docstring.py
+@@ -0,0 +1,41 @@
++        # Check the overall coordinates are monotonically increasing
++        for dim in concatenated.dims:
++            if dim in concatenated:
++                indexes = concatenated.indexes.get(dim)
++                if not (indexes.is_monotonic_increasing
++                        or indexes.is_monotonic_decreasing):
++                    raise ValueError("Resulting object does not have monotonic"
++                                     " global indexes along dimension {}"
++                                     .format(dim))
++        concatenated_grouped_by_data_vars.append(concatenated)
++
++    return merge(concatenated_grouped_by_data_vars, compat=compat,
++                 fill_value=fill_value)
++
++
++# Everything beyond here is only needed until the deprecation cycle in #2616
++# Check the overall coordinates are monotonically increasing
++
++for dim in concatenated.dims:
++
++    if dim in concatenated:
++
++        indexes = concatenated.indexes.get(dim)
++
++        # Skip monotonicity check if coordinate values are all identical
++
++        if len(pd.unique(indexes)) == 1:
++
++            continue
++
++        if not (indexes.is_monotonic_increasing or indexes.is_monotonic_decreasing):
++
++            raise ValueError("Resulting object does not have monotonic global indexes along dimension {}".format(dim))
++
++        concatenated = _combine_nd(combined_ids, concat_dims=concat_dims, data_vars=data_vars, coords=coords, fill_value=fill_value)
++
++    return merge(concatenated_grouped_by_data_vars, compat=compat,
++                 fill_value=fill_value)
++
++
++# Everything beyond here is only needed until the deprecation cycle in #2616
+diff --git a/monotonicity_check_block.py b/monotonicity_check_block.py
+new file mode 100644
+index 00000000..a7d6810e
+--- /dev/null
++++ b/monotonicity_check_block.py
+@@ -0,0 +1,19 @@
++
++
++_CONCAT_DIM_DEFAULT = '__infer_concat_dim__'
++
++
++def auto_combine(datasets, concat_dim='_not_supplied', compat='no_conflicts',
++                 data_vars='all', coords='different', fill_value=dtypes.NA,
++                 from_openmfds=False):
++    """
++    Attempt to auto-magically combine the given datasets into one.
++
++    This entire function is deprecated in favour of ``combine_nested`` and
++    ``combine_by_coords``.
++
++    This method attempts to combine a list of datasets into a single entity by
++    inspecting metadata and using a combination of concat and merge.
++    It does not concatenate along more than one dimension or sort data under
++    any circumstances. It does align coordinates, but different variables on
++    datasets can cause it to fail under some scenarios. In complex cases, you
+diff --git a/monotonicity_check_fix.patch b/monotonicity_check_fix.patch
+new file mode 100644
+index 00000000..f9eee5c0
+--- /dev/null
++++ b/monotonicity_check_fix.patch
+@@ -0,0 +1,23 @@
++520,538c520,538
++< # Check the overall coordinates are monotonically increasing
++< for dim in concatenated.dims:
++<     if dim in concatenated:
++<         indexes = concatenated.indexes.get(dim)
++<         if not (indexes.is_monotonic_increasing
++<                 or indexes.is_monotonic_decreasing):
++<             raise ValueError("Resulting object does not have monotonic"
++<                              " global indexes along dimension {}"
++<                              .format(dim))
++---
++> # Check the overall coordinates are monotonically increasing
++> for dim in concatenated.dims:
++>     if dim in concatenated:
++>         indexes = concatenated.indexes.get(dim)
++>         # Skip monotonicity check if coordinate values are all identical
++>         if len(pd.unique(indexes)) == 1:
++>             continue
++>         if not (indexes.is_monotonic_increasing
++>                 or indexes.is_monotonic_decreasing):
++>             raise ValueError("Resulting object does not have monotonic"
++>                              " global indexes along dimension {}"
++>                              .format(dim))
+diff --git a/new_monotonicity_check_block.py b/new_monotonicity_check_block.py
+new file mode 100644
+index 00000000..1ea79b08
+--- /dev/null
++++ b/new_monotonicity_check_block.py
+@@ -0,0 +1,12 @@
++        # Check the overall coordinates are monotonically increasing
++        for dim in concatenated.dims:
++            if dim in concatenated:
++                indexes = concatenated.indexes.get(dim)
++                # Skip monotonicity check if coordinate values are all identical
++                if len(pd.unique(indexes)) == 1:
++                    continue
++                if not (indexes.is_monotonic_increasing
++                        or indexes.is_monotonic_decreasing):
++                    raise ValueError("Resulting object does not have monotonic"
++                                     " global indexes along dimension {}"
++                                     .format(dim))
+diff --git a/original_monotonicity_check_block.py b/original_monotonicity_check_block.py
+new file mode 100644
+index 00000000..b87b69d4
+--- /dev/null
++++ b/original_monotonicity_check_block.py
+@@ -0,0 +1,19 @@
++    else:
++        concatenated = datasets
++    merged = merge(concatenated, compat=compat, fill_value=fill_value)
++    return merged
++
++
++def _auto_concat(datasets, dim=None, data_vars='all', coords='different',
++                 fill_value=dtypes.NA):
++    if len(datasets) == 1 and dim is None:
++        # There is nothing more to combine, so kick out early.
++        return datasets[0]
++    else:
++        if dim is None:
++            ds0 = datasets[0]
++            ds1 = datasets[1]
++            concat_dims = set(ds0.dims)
++            if ds0.dims != ds1.dims:
++                dim_tuples = set(ds0.dims.items()) - set(ds1.dims.items())
++                concat_dims = set(i for i, _ in dim_tuples)
+diff --git a/xarray/core/combine.py b/xarray/core/combine.py
+index 37ae903b..dc7c6bb0 100644
+--- a/xarray/core/combine.py
++++ b/xarray/core/combine.py
+@@ -248,13 +248,10 @@ def _nested_combine(datasets, concat_dims, compat, data_vars, coords, ids,
+         # Already sorted so just use the ids already passed
+         combined_ids = OrderedDict(zip(ids, datasets))
+ 
+-    # Check that the inferred shape is combinable
++    # Check that the inferred shape is combinable)
+     _check_shape_tile_ids(combined_ids)
++    combined = _combine_nd(combined_ids, concat_dims, compat=compat)
+ 
+-    # Apply series of concatenate or merge operations along each dimension
+-    combined = _combine_nd(combined_ids, concat_dims, compat=compat,
+-                           data_vars=data_vars, coords=coords,
+-                           fill_value=fill_value)
+     return combined
+ 
+ 
+@@ -379,127 +376,18 @@ def combine_nested(datasets, concat_dim, compat='no_conflicts',
+     """
+     if isinstance(concat_dim, (str, DataArray)) or concat_dim is None:
+         concat_dim = [concat_dim]
+-
++    return _nested_combine(datasets, concat_dims=concat_dim, compat=compat)
+     # The IDs argument tells _manual_combine that datasets aren't yet sorted
+-    return _nested_combine(datasets, concat_dims=concat_dim, compat=compat,
+-                           data_vars=data_vars, coords=coords, ids=False,
+-                           fill_value=fill_value)
+ 
+ 
+ def vars_as_keys(ds):
+     return tuple(sorted(ds))
+ 
+ 
+-def combine_by_coords(datasets, compat='no_conflicts', data_vars='all',
+-                      coords='different', fill_value=dtypes.NA):
+-    """
+-    Attempt to auto-magically combine the given datasets into one by using
+-    dimension coordinates.
+-
+-    This method attempts to combine a group of datasets along any number of
+-    dimensions into a single entity by inspecting coords and metadata and using
+-    a combination of concat and merge.
+-
+-    Will attempt to order the datasets such that the values in their dimension
+-    coordinates are monotonic along all dimensions. If it cannot determine the
+-    order in which to concatenate the datasets, it will raise a ValueError.
+-    Non-coordinate dimensions will be ignored, as will any coordinate
+-    dimensions which do not vary between each dataset.
+-
+-    Aligns coordinates, but different variables on datasets can cause it
+-    to fail under some scenarios. In complex cases, you may need to clean up
+-    your data and use concat/merge explicitly (also see `manual_combine`).
+-
+-    Works well if, for example, you have N years of data and M data variables,
+-    and each combination of a distinct time period and set of data variables is
+-    saved as its own dataset. Also useful for if you have a simulation which is
+-    parallelized in multiple dimensions, but has global coordinates saved in
+-    each file specifying the positions of points within the global domain.
+-
+-    Parameters
+-    ----------
+-    datasets : sequence of xarray.Dataset
+-        Dataset objects to combine.
+-    compat : {'identical', 'equals', 'broadcast_equals',
+-              'no_conflicts'}, optional
+-        String indicating how to compare variables of the same name for
+-        potential conflicts:
+-
+-        - 'broadcast_equals': all values must be equal when variables are
+-          broadcast against each other to ensure common dimensions.
+-        - 'equals': all values and dimensions must be the same.
+-        - 'identical': all values, dimensions and attributes must be the
+-          same.
+-        - 'no_conflicts': only values which are not null in both datasets
+-          must be equal. The returned dataset then contains the combination
+-          of all non-null values.
+-    data_vars : {'minimal', 'different', 'all' or list of str}, optional
+-        Details are in the documentation of concat
+-    coords : {'minimal', 'different', 'all' or list of str}, optional
+-        Details are in the documentation of concat
+-    fill_value : scalar, optional
+-        Value to use for newly missing values
+-
+     Returns
+-    -------
+-    combined : xarray.Dataset
+-
+-    See also
+     --------
+     concat
+     merge
+-    combine_nested
+-
+-    Examples
+-    --------
+-
+-    Combining two datasets using their common dimension coordinates. Notice
+-    they are concatenated based on the values in their dimension coordinates,
+-    not on their position in the list passed to `combine_by_coords`.
+-
+-    >>> x1
+-    <xarray.Dataset>
+-    Dimensions:         (x: 3)
+-    Coords:
+-      * position        (x) int64   0 1 2
+-    Data variables:
+-        temperature     (x) float64 11.04 23.57 20.77 ...
+-
+-    >>> x2
+-    <xarray.Dataset>
+-    Dimensions:         (x: 3)
+-    Coords:
+-      * position        (x) int64   3 4 5
+-    Data variables:
+-        temperature     (x) float64 6.97 8.13 7.42 ...
+-
+-    >>> combined = xr.combine_by_coords([x2, x1])
+-    <xarray.Dataset>
+-    Dimensions:         (x: 6)
+-    Coords:
+-      * position        (x) int64   0 1 2 3 4 5
+-    Data variables:
+-        temperature     (x) float64 11.04 23.57 20.77 ...
+-    """
+-
+-    # Group by data vars
+-    sorted_datasets = sorted(datasets, key=vars_as_keys)
+-    grouped_by_vars = itertools.groupby(sorted_datasets, key=vars_as_keys)
+-
+-    # Perform the multidimensional combine on each group of data variables
+-    # before merging back together
+-    concatenated_grouped_by_data_vars = []
+-    for vars, datasets_with_same_vars in grouped_by_vars:
+-        combined_ids, concat_dims = _infer_concat_order_from_coords(
+-            list(datasets_with_same_vars))
+-
+-        _check_shape_tile_ids(combined_ids)
+-
+-        # Concatenate along all of concat_dims one by one to create single ds
+-        concatenated = _combine_nd(combined_ids, concat_dims=concat_dims,
+-                                   data_vars=data_vars, coords=coords,
+-                                   fill_value=fill_value)
+-
+         # Check the overall coordinates are monotonically increasing
+         for dim in concatenated.dims:
+             if dim in concatenated:
+@@ -516,201 +404,56 @@ def combine_by_coords(datasets, compat='no_conflicts', data_vars='all',
+ 
+ 
+ # Everything beyond here is only needed until the deprecation cycle in #2616
+-# is completed
++# Check the overall coordinates are monotonically increasing
+ 
++for dim in concatenated.dims:
+ 
+-_CONCAT_DIM_DEFAULT = '__infer_concat_dim__'
++    if dim in concatenated:
+ 
++        indexes = concatenated.indexes.get(dim)
+ 
+-def auto_combine(datasets, concat_dim='_not_supplied', compat='no_conflicts',
+-                 data_vars='all', coords='different', fill_value=dtypes.NA,
+-                 from_openmfds=False):
+-    """
+-    Attempt to auto-magically combine the given datasets into one.
++        # Skip monotonicity check if coordinate values are all identical
+ 
+-    This entire function is deprecated in favour of ``combine_nested`` and
+-    ``combine_by_coords``.
++        if len(pd.unique(indexes)) == 1:
+ 
+-    This method attempts to combine a list of datasets into a single entity by
+-    inspecting metadata and using a combination of concat and merge.
+-    It does not concatenate along more than one dimension or sort data under
+-    any circumstances. It does align coordinates, but different variables on
+-    datasets can cause it to fail under some scenarios. In complex cases, you
+-    may need to clean up your data and use ``concat``/``merge`` explicitly.
+-    ``auto_combine`` works well if you have N years of data and M data
+-    variables, and each combination of a distinct time period and set of data
+-    variables is saved its own dataset.
++            continue
+ 
+-    Parameters
+-    ----------
+-    datasets : sequence of xarray.Dataset
+-        Dataset objects to merge.
+-    concat_dim : str or DataArray or Index, optional
+-        Dimension along which to concatenate variables, as used by
+-        :py:func:`xarray.concat`. You only need to provide this argument if
+-        the dimension along which you want to concatenate is not a dimension
+-        in the original datasets, e.g., if you want to stack a collection of
+-        2D arrays along a third dimension.
+-        By default, xarray attempts to infer this argument by examining
+-        component files. Set ``concat_dim=None`` explicitly to disable
+-        concatenation.
+-    compat : {'identical', 'equals', 'broadcast_equals',
+-             'no_conflicts'}, optional
+-        String indicating how to compare variables of the same name for
+-        potential conflicts:
+-        - 'broadcast_equals': all values must be equal when variables are
+-          broadcast against each other to ensure common dimensions.
+-        - 'equals': all values and dimensions must be the same.
+-        - 'identical': all values, dimensions and attributes must be the
+-          same.
+-        - 'no_conflicts': only values which are not null in both datasets
+-          must be equal. The returned dataset then contains the combination
+-          of all non-null values.
+-    data_vars : {'minimal', 'different', 'all' or list of str}, optional
+-        Details are in the documentation of concat
+-    coords : {'minimal', 'different', 'all' o list of str}, optional
+-        Details are in the documentation of concat
+-    fill_value : scalar, optional
+-        Value to use for newly missing values
++        if not (indexes.is_monotonic_increasing or indexes.is_monotonic_decreasing):
+ 
+-    Returns
+-    -------
+-    combined : xarray.Dataset
+-
+-    See also
+-    --------
+-    concat
+-    Dataset.merge
+-    """
++            raise ValueError("Resulting object does not have monotonic global indexes along dimension {}".format(dim))
+ 
+-    if not from_openmfds:
+-        basic_msg = dedent("""\
+-        In xarray version 0.13 `auto_combine` will be deprecated. See
+-        http://xarray.pydata.org/en/stable/combining.html#combining-multi""")
+-        warnings.warn(basic_msg, FutureWarning, stacklevel=2)
++        concatenated = _combine_nd(combined_ids, concat_dims=concat_dims, data_vars=data_vars, coords=coords, fill_value=fill_value)
+ 
+-    if concat_dim == '_not_supplied':
+-        concat_dim = _CONCAT_DIM_DEFAULT
+-        message = ''
+-    else:
+-        message = dedent("""\
+-        Also `open_mfdataset` will no longer accept a `concat_dim` argument.
+-        To get equivalent behaviour from now on please use the new
+-        `combine_nested` function instead (or the `combine='nested'` option to
+-        `open_mfdataset`).""")
+-
+-    if _dimension_coords_exist(datasets):
+-        message += dedent("""\
+-        The datasets supplied have global dimension coordinates. You may want
+-        to use the new `combine_by_coords` function (or the
+-        `combine='by_coords'` option to `open_mfdataset`) to order the datasets
+-        before concatenation. Alternatively, to continue concatenating based
+-        on the order the datasets are supplied in future, please use the new
+-        `combine_nested` function (or the `combine='nested'` option to
+-        open_mfdataset).""")
+-    else:
+-        message += dedent("""\
+-        The datasets supplied do not have global dimension coordinates. In
+-        future, to continue concatenating without supplying dimension
+-        coordinates, please use the new `combine_nested` function (or the
+-        `combine='nested'` option to open_mfdataset.""")
+-
+-    if _requires_concat_and_merge(datasets):
+-        manual_dims = [concat_dim].append(None)
+-        message += dedent("""\
+-        The datasets supplied require both concatenation and merging. From
+-        xarray version 0.13 this will operation will require either using the
+-        new `combine_nested` function (or the `combine='nested'` option to
+-        open_mfdataset), with a nested list structure such that you can combine
+-        along the dimensions {}. Alternatively if your datasets have global
+-        dimension coordinates then you can use the new `combine_by_coords`
+-        function.""".format(manual_dims))
+-
+-    warnings.warn(message, FutureWarning, stacklevel=2)
+-
+-    return _old_auto_combine(datasets, concat_dim=concat_dim,
+-                             compat=compat, data_vars=data_vars,
+-                             coords=coords, fill_value=fill_value)
+-
+-
+-def _dimension_coords_exist(datasets):
+-    """
+-    Check if the datasets have consistent global dimension coordinates
+-    which would in future be used by `auto_combine` for concatenation ordering.
+-    """
++    return merge(concatenated_grouped_by_data_vars, compat=compat,
++                 fill_value=fill_value)
+ 
+-    # Group by data vars
+-    sorted_datasets = sorted(datasets, key=vars_as_keys)
+-    grouped_by_vars = itertools.groupby(sorted_datasets, key=vars_as_keys)
+ 
+-    # Simulates performing the multidimensional combine on each group of data
+-    # variables before merging back together
+-    try:
+-        for vars, datasets_with_same_vars in grouped_by_vars:
+-            _infer_concat_order_from_coords(list(datasets_with_same_vars))
+-        return True
+-    except ValueError:
+-        # ValueError means datasets don't have global dimension coordinates
+-        # Or something else went wrong in trying to determine them
+-        return False
++# Everything beyond here is only needed until the deprecation cycle in #2616
++    combine_nested
+ 
++    Examples
++    --------
+ 
+-def _requires_concat_and_merge(datasets):
+-    """
+-    Check if the datasets require the use of both xarray.concat and
+-    xarray.merge, which in future might require the user to use
+-    `manual_combine` instead.
+-    """
+-    # Group by data vars
+-    sorted_datasets = sorted(datasets, key=vars_as_keys)
+-    grouped_by_vars = itertools.groupby(sorted_datasets, key=vars_as_keys)
++    Combining two datasets using their common dimension coordinates. Notice
++    they are concatenated based on the values in their dimension coordinates,
++    not on their position in the list passed to `combine_by_coords`.
+ 
+-    return len(list(grouped_by_vars)) > 1
++# is completed
+ 
+ 
+-def _old_auto_combine(datasets, concat_dim=_CONCAT_DIM_DEFAULT,
+-                      compat='no_conflicts',
+-                      data_vars='all', coords='different',
+-                      fill_value=dtypes.NA):
+-    if concat_dim is not None:
+-        dim = None if concat_dim is _CONCAT_DIM_DEFAULT else concat_dim
++_CONCAT_DIM_DEFAULT = '__infer_concat_dim__'
+ 
+-        sorted_datasets = sorted(datasets, key=vars_as_keys)
+-        grouped = itertools.groupby(sorted_datasets, key=vars_as_keys)
+ 
+-        concatenated = [_auto_concat(list(datasets), dim=dim,
+-                                     data_vars=data_vars, coords=coords,
+-                                     fill_value=fill_value)
+-                        for vars, datasets in grouped]
+-    else:
+-        concatenated = datasets
+-    merged = merge(concatenated, compat=compat, fill_value=fill_value)
+-    return merged
++def auto_combine(datasets, concat_dim='_not_supplied', compat='no_conflicts',
++                 data_vars='all', coords='different', fill_value=dtypes.NA,
++                 from_openmfds=False):
++    """
++    Attempt to auto-magically combine the given datasets into one.
+ 
++    This entire function is deprecated in favour of ``combine_nested`` and
++    ``combine_by_coords``.
+ 
+-def _auto_concat(datasets, dim=None, data_vars='all', coords='different',
+-                 fill_value=dtypes.NA):
+-    if len(datasets) == 1 and dim is None:
+-        # There is nothing more to combine, so kick out early.
+-        return datasets[0]
+-    else:
+-        if dim is None:
+-            ds0 = datasets[0]
+-            ds1 = datasets[1]
+-            concat_dims = set(ds0.dims)
+-            if ds0.dims != ds1.dims:
+-                dim_tuples = set(ds0.dims.items()) - set(ds1.dims.items())
+-                concat_dims = set(i for i, _ in dim_tuples)
+-            if len(concat_dims) > 1:
+-                concat_dims = set(d for d in concat_dims
+-                                  if not ds0[d].equals(ds1[d]))
+-            if len(concat_dims) > 1:
+-                raise ValueError('too many different dimensions to '
+-                                 'concatenate: %s' % concat_dims)
+-            elif len(concat_dims) == 0:
+-                raise ValueError('cannot infer dimension to concatenate: '
+-                                 'supply the ``concat_dim`` argument '
+-                                 'explicitly')
+-            dim, = concat_dims
+-        return concat(datasets, dim=dim, data_vars=data_vars, coords=coords,
+-                      fill_value=fill_value)
++    This method attempts to combine a list of datasets into a single entity by
++    inspecting metadata and using a combination of concat and merge.
++    It does not concatenate along more than one dimension or sort data under
++    any circumstances. It does align coordinates, but different variables on
+diff --git a/xarray/tests/test_combine.py b/xarray/tests/test_combine.py
+index 77e2993b..01b94325 100644
+--- a/xarray/tests/test_combine.py
++++ b/xarray/tests/test_combine.py
+@@ -584,6 +584,21 @@ class TestCombineAuto:
+     def test_combine_by_coords_previously_failed(self):
+         # In the above scenario, one file is missing, containing the data for
+         # one year's data for one variable.
++        
++        # Test identical but non-monotonic coordinates do not raise error
++        yCoord = ["a", "c", "b"]
++        ds1 = Dataset(
++            data_vars={"data": (["x", "y"], np.random.rand(3, 3))},
++            coords={"x": [1, 2, 3], "y": yCoord}
++        )
++        ds2 = Dataset(
++            data_vars={"data": (["x", "y"], np.random.rand(4, 3))},
++            coords={"x": [4, 5, 6, 7], "y": yCoord}
++        )
++        combined = combine_by_coords([ds1, ds2])
++        assert "data" in combined
++        assert combined.dims["y"] == 3
++
+         datasets = [Dataset({'a': ('x', [0]), 'x': [0]}),
+                     Dataset({'b': ('x', [0]), 'x': [0]}),
+                     Dataset({'a': ('x', [1]), 'x': [1]})]
