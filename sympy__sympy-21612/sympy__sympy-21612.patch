@@ -1,0 +1,938 @@
+diff --git a/lib/matplotlib/colors.py b/lib/matplotlib/colors.py
+index e0c42c5b69..944142655e 100644
+--- a/lib/matplotlib/colors.py
++++ b/lib/matplotlib/colors.py
+@@ -151,28 +151,8 @@ def same_color(c1, c2):
+ 
+ def to_rgba(c, alpha=None):
+     """
+-    Convert *c* to an RGBA color.
++    Convert 'c' to an RGBA color.
+ 
+-    Parameters
+-    ----------
+-    c : Matplotlib color or ``np.ma.masked``
+-
+-    alpha : float, optional
+-        If *alpha* is given, force the alpha value of the returned RGBA tuple
+-        to *alpha*.
+-
+-        If None, the alpha value from *c* is used. If *c* does not have an
+-        alpha channel, then alpha defaults to 1.
+-
+-        *alpha* is ignored for the color value ``"none"`` (case-insensitive),
+-        which always maps to ``(0, 0, 0, 0)``.
+-
+-    Returns
+-    -------
+-    tuple
+-        Tuple of floats ``(r, g, b, a)``, where each channel (red, green, blue,
+-        alpha) can assume values between 0 and 1.
+-    """
+     # Special-case nth color syntax because it should not be cached.
+     if _is_nth_color(c):
+         from matplotlib import rcParams
+@@ -192,18 +172,6 @@ def to_rgba(c, alpha=None):
+     return rgba
+ 
+ 
+-def _to_rgba_no_colorcycle(c, alpha=None):
+-    """
+-    Convert *c* to an RGBA color, with no support for color-cycle syntax.
+-
+-    If *alpha* is given, force the alpha value of the returned RGBA tuple
+-    to *alpha*. Otherwise, the alpha value from *c* is used, if it has alpha
+-    information, or defaults to 1.
+-
+-    *alpha* is ignored for the color value ``"none"`` (case-insensitive),
+-    which always maps to ``(0, 0, 0, 0)``.
+-    """
+-    orig_c = c
+     if c is np.ma.masked:
+         return (0., 0., 0., 0.)
+     if isinstance(c, str):
+@@ -286,34 +254,9 @@ def _to_rgba_no_colorcycle(c, alpha=None):
+ 
+ def to_rgba_array(c, alpha=None):
+     """
+-    Convert *c* to a (n, 4) array of RGBA colors.
+-
+-    Parameters
+-    ----------
+-    c : Matplotlib color or array of colors
+-        If *c* is a masked array, an ndarray is returned with a (0, 0, 0, 0)
+-        row for each masked value or row in *c*.
++    Convert `c` to a (n, 4) array of RGBA colors.
+ 
+-    alpha : float or sequence of floats, optional
+-        If *alpha* is given, force the alpha value of the returned RGBA tuple
+-        to *alpha*.
+-
+-        If None, the alpha value from *c* is used. If *c* does not have an
+-        alpha channel, then alpha defaults to 1.
+-
+-        *alpha* is ignored for the color value ``"none"`` (case-insensitive),
+-        which always maps to ``(0, 0, 0, 0)``.
+-
+-        If *alpha* is a sequence and *c* is a single color, *c* will be
+-        repeated to match the length of *alpha*.
+-
+-    Returns
+-    -------
+-    array
+-        (n, 4) array of RGBA colors,  where each channel (red, green, blue,
+-        alpha) can assume values between 0 and 1.
+-    """
+-    # Special-case inputs that are already arrays, for performance.  (If the
++    # Special-case inputs that are already arrays, for performance. (If the
+     # array has the wrong kind or shape, raise the error during one-at-a-time
+     # conversion.)
+     if np.iterable(alpha):
+@@ -439,52 +382,6 @@ def _create_lookup_table(N, data, gamma=1.0):
+     *gamma* correction factor :math:`\gamma` distorts this equidistant
+     sampling by :math:`x \rightarrow x^\gamma`.
+ 
+-    Parameters
+-    ----------
+-    N : int
+-        The number of elements of the created lookup table; at least 1.
+-
+-    data : (M, 3) array-like or callable
+-        Defines the mapping :math:`f`.
+-
+-        If a (M, 3) array-like, the rows define values (x, y0, y1).  The x
+-        values must start with x=0, end with x=1, and all x values be in
+-        increasing order.
+-
+-        A value between :math:`x_i` and :math:`x_{i+1}` is mapped to the range
+-        :math:`y^1_{i-1} \ldots y^0_i` by linear interpolation.
+-
+-        For the simple case of a y-continuous mapping, y0 and y1 are identical.
+-
+-        The two values of y are to allow for discontinuous mapping functions.
+-        E.g. a sawtooth with a period of 0.2 and an amplitude of 1 would be::
+-
+-            [(0, 1, 0), (0.2, 1, 0), (0.4, 1, 0), ..., [(1, 1, 0)]
+-
+-        In the special case of ``N == 1``, by convention the returned value
+-        is y0 for x == 1.
+-
+-        If *data* is a callable, it must accept and return numpy arrays::
+-
+-           data(x : ndarray) -> ndarray
+-
+-        and map values between 0 - 1 to 0 - 1.
+-
+-    gamma : float
+-        Gamma correction factor for input distribution x of the mapping.
+-
+-        See also https://en.wikipedia.org/wiki/Gamma_correction.
+-
+-    Returns
+-    -------
+-    array
+-        The lookup table where ``lut[x * (N-1)]`` gives the closest value
+-        for values of x between 0 and 1.
+-
+-    Notes
+-    -----
+-    This function is internally used for `.LinearSegmentedColormap`.
+-    """
+ 
+     if callable(data):
+         xind = np.linspace(0, 1, N) ** gamma
+@@ -555,13 +452,6 @@ class Colormap:
+ 
+     def __init__(self, name, N=256):
+         """
+-        Parameters
+-        ----------
+-        name : str
+-            The name of the colormap.
+-        N : int
+-            The number of rgb quantization levels.
+-        """
+         self.name = name
+         self.N = int(N)  # ensure that N is always int
+         self._rgba_bad = (0.0, 0.0, 0.0, 0.0)  # If bad, don't paint anything.
+@@ -578,27 +468,6 @@ class Colormap:
+         self.colorbar_extend = False
+ 
+     def __call__(self, X, alpha=None, bytes=False):
+-        """
+-        Parameters
+-        ----------
+-        X : float or int, ndarray or scalar
+-            The data value(s) to convert to RGBA.
+-            For floats, X should be in the interval ``[0.0, 1.0]`` to
+-            return the RGBA values ``X*100`` percent along the Colormap line.
+-            For integers, X should be in the interval ``[0, Colormap.N)`` to
+-            return RGBA values *indexed* from the Colormap with index ``X``.
+-        alpha : float or array-like or None
+-            Alpha must be a scalar between 0 and 1, a sequence of such
+-            floats with shape matching X, or None.
+-        bytes : bool
+-            If False (default), the returned RGBA values will be floats in the
+-            interval ``[0, 1]`` otherwise they will be uint8s in the interval
+-            ``[0, 255]``.
+-
+-        Returns
+-        -------
+-        Tuple of RGBA values if X is scalar, otherwise an array of
+-        RGBA values with a shape of ``X.shape + (4, )``.
+         """
+         if not self._isinit:
+             self._init()
+@@ -768,17 +637,6 @@ class Colormap:
+ 
+         .. note:: This function is not implemented for base class.
+ 
+-        Parameters
+-        ----------
+-        name : str, optional
+-            The name for the reversed colormap. If it's None the
+-            name will be the name of the parent colormap + "_r".
+-
+-        See Also
+-        --------
+-        LinearSegmentedColormap.reversed
+-        ListedColormap.reversed
+-        """
+         raise NotImplementedError()
+ 
+     def _repr_png_(self):
+@@ -920,20 +778,6 @@ class LinearSegmentedColormap(Colormap):
+         """
+         Create a `LinearSegmentedColormap` from a list of colors.
+ 
+-        Parameters
+-        ----------
+-        name : str
+-            The name of the colormap.
+-        colors : array-like of colors or array-like of (value, color)
+-            If only colors are given, they are equidistantly mapped from the
+-            range :math:`[0, 1]`; i.e. 0 maps to ``colors[0]`` and 1 maps to
+-            ``colors[-1]``.
+-            If (value, color) pairs are given, the mapping is from *value*
+-            to *color*. This can be used to divide the range unevenly.
+-        N : int
+-            The number of rgb quantization levels.
+-        gamma : float
+-        """
+         if not np.iterable(colors):
+             raise ValueError('colors must be iterable')
+ 
+@@ -972,17 +816,6 @@ class LinearSegmentedColormap(Colormap):
+         """
+         Return a reversed instance of the Colormap.
+ 
+-        Parameters
+-        ----------
+-        name : str, optional
+-            The name for the reversed colormap. If it's None the
+-            name will be the name of the parent colormap + "_r".
+-
+-        Returns
+-        -------
+-        LinearSegmentedColormap
+-            The reversed colormap.
+-        """
+         if name is None:
+             name = self.name + "_r"
+ 
+@@ -1008,26 +841,6 @@ class ListedColormap(Colormap):
+     but it can also be used to generate special colormaps for ordinary
+     mapping.
+ 
+-    Parameters
+-    ----------
+-    colors : list, array
+-        List of Matplotlib color specifications, or an equivalent Nx3 or Nx4
+-        floating point array (*N* rgb or rgba values).
+-    name : str, optional
+-        String to identify the colormap.
+-    N : int, optional
+-        Number of entries in the map. The default is *None*, in which case
+-        there is one colormap entry for each element in the list of colors.
+-        If ::
+-
+-            N < len(colors)
+-
+-        the list will be truncated at *N*. If ::
+-
+-            N > len(colors)
+-
+-        the list will be extended by repetition.
+-    """
+     def __init__(self, colors, name='from_list', N=None):
+         self.monochrome = False  # Are all colors identical? (for contour.py)
+         if N is None:
+@@ -1072,17 +885,6 @@ class ListedColormap(Colormap):
+         """
+         Return a reversed instance of the Colormap.
+ 
+-        Parameters
+-        ----------
+-        name : str, optional
+-            The name for the reversed colormap. If it's None the
+-            name will be the name of the parent colormap + "_r".
+-
+-        Returns
+-        -------
+-        ListedColormap
+-            A reversed instance of the colormap.
+-        """
+         if name is None:
+             name = self.name + "_r"
+ 
+@@ -1102,26 +904,6 @@ class Normalize:
+     """
+ 
+     def __init__(self, vmin=None, vmax=None, clip=False):
+-        """
+-        Parameters
+-        ----------
+-        vmin, vmax : float or None
+-            If *vmin* and/or *vmax* is not given, they are initialized from the
+-            minimum and maximum value, respectively, of the first input
+-            processed; i.e., ``__call__(A)`` calls ``autoscale_None(A)``.
+-
+-        clip : bool, default: False
+-            If ``True`` values falling outside the range ``[vmin, vmax]``,
+-            are mapped to 0 or 1, whichever is closer, and masked values are
+-            set to 1.  If ``False`` masked values remain masked.
+-
+-            Clipping silently defeats the purpose of setting the over, under,
+-            and masked colors in a colormap, so it is likely to lead to
+-            surprises; therefore the default is ``clip=False``.
+-
+-        Notes
+-        -----
+-        Returns 0 if ``vmin == vmax``.
+         """
+         self.vmin = _sanitize_extrema(vmin)
+         self.vmax = _sanitize_extrema(vmax)
+@@ -1163,24 +945,6 @@ class Normalize:
+         result = np.ma.array(data, mask=mask, dtype=dtype, copy=True)
+         return result, is_scalar
+ 
+-    def __call__(self, value, clip=None):
+-        """
+-        Normalize *value* data in the ``[vmin, vmax]`` interval into the
+-        ``[0.0, 1.0]`` interval and return it.
+-
+-        Parameters
+-        ----------
+-        value
+-            Data to normalize.
+-        clip : bool
+-            If ``None``, defaults to ``self.clip`` (which defaults to
+-            ``False``).
+-
+-        Notes
+-        -----
+-        If not already initialized, ``self.vmin`` and ``self.vmax`` are
+-        initialized using ``self.autoscale_None(value)``.
+-        """
+         if clip is None:
+             clip = self.clip
+ 
+@@ -1248,29 +1012,6 @@ class TwoSlopeNorm(Normalize):
+         conceptual center, e.g., data that range from -2 to 4, with 0 as
+         the midpoint.
+ 
+-        Parameters
+-        ----------
+-        vcenter : float
+-            The data value that defines ``0.5`` in the normalization.
+-        vmin : float, optional
+-            The data value that defines ``0.0`` in the normalization.
+-            Defaults to the min value of the dataset.
+-        vmax : float, optional
+-            The data value that defines ``1.0`` in the normalization.
+-            Defaults to the max value of the dataset.
+-
+-        Examples
+-        --------
+-        This maps data value -4000 to 0., 0 to 0.5, and +10000 to 1.0; data
+-        between is linearly interpolated::
+-
+-            >>> import matplotlib.colors as mcolors
+-            >>> offset = mcolors.TwoSlopeNorm(vmin=-4000.,
+-                                              vcenter=0., vmax=10000)
+-            >>> data = [-4000., -2000., 0., 2500., 5000., 7500., 10000.]
+-            >>> offset(data)
+-            array([0., 0.25, 0.5, 0.625, 0.75, 0.875, 1.0])
+-        """
+ 
+         super().__init__(vmin=vmin, vmax=vmax)
+         self.vcenter = vcenter
+@@ -1291,13 +1032,6 @@ class TwoSlopeNorm(Normalize):
+         if self.vmax < self.vcenter:
+             self.vmax = self.vcenter
+ 
+-    def __call__(self, value, clip=None):
+-        """
+-        Map value to the interval [0, 1]. The clip argument is unused.
+-        """
+-        result, is_scalar = self.process_value(value)
+-        self.autoscale_None(result)  # sets self.vmin, self.vmax if None
+-
+         if not self.vmin <= self.vcenter <= self.vmax:
+             raise ValueError("vmin, vcenter, vmax must increase monotonically")
+         result = np.ma.masked_array(
+@@ -1330,28 +1064,6 @@ class CenteredNorm(Normalize):
+         e.g., data that range from -2 to 4, with 0 as the midpoint, and
+         with equal rates of change around that midpoint.
+ 
+-        Parameters
+-        ----------
+-        vcenter : float, default: 0
+-            The data value that defines ``0.5`` in the normalization.
+-        halfrange : float, optional
+-            The range of data values that defines a range of ``0.5`` in the
+-            normalization, so that *vcenter* - *halfrange* is ``0.0`` and
+-            *vcenter* + *halfrange* is ``1.0`` in the normalization.
+-            Defaults to the largest absolute difference to *vcenter* for
+-            the values in the dataset.
+-
+-        Examples
+-        --------
+-        This maps data values -2 to 0.25, 0 to 0.5, and 4 to 1.0
+-        (assuming equal rates of change above and below 0.0):
+-
+-            >>> import matplotlib.colors as mcolors
+-            >>> norm = mcolors.CenteredNorm(halfrange=4.0)
+-            >>> data = [-2., 0., 4.]
+-            >>> norm(data)
+-            array([0.25, 0.5 , 1.  ])
+-        """
+         super().__init__(vmin=None, vmax=None, clip=clip)
+         self._vcenter = vcenter
+         # calling the halfrange setter to set vmin and vmax
+@@ -1406,12 +1118,6 @@ class CenteredNorm(Normalize):
+         else:
+             self._halfrange = abs(halfrange)
+ 
+-    def __call__(self, value, clip=None):
+-        if self._halfrange is not None:
+-            # enforce symmetry, reset vmin and vmax
+-            self._set_vmin_vmax()
+-        return super().__call__(value, clip=clip)
+-
+ 
+ def _make_norm_from_scale(scale_cls, base_norm_cls=None, *, init=None):
+     """
+@@ -1460,26 +1166,6 @@ def _make_norm_from_scale(scale_cls, base_norm_cls=None, *, init=None):
+             self._scale = scale_cls(axis=None, **ba.arguments)
+             self._trf = self._scale.get_transform()
+ 
+-        def __call__(self, value, clip=None):
+-            value, is_scalar = self.process_value(value)
+-            self.autoscale_None(value)
+-            if self.vmin > self.vmax:
+-                raise ValueError("vmin must be less or equal to vmax")
+-            if self.vmin == self.vmax:
+-                return np.full_like(value, 0)
+-            if clip is None:
+-                clip = self.clip
+-            if clip:
+-                value = np.clip(value, self.vmin, self.vmax)
+-            t_value = self._trf.transform(value).reshape(np.shape(value))
+-            t_vmin, t_vmax = self._trf.transform([self.vmin, self.vmax])
+-            if not np.isfinite([t_vmin, t_vmax]).all():
+-                raise ValueError("Invalid vmin or vmax")
+-            t_value -= t_vmin
+-            t_value /= (t_vmax - t_vmin)
+-            t_value = np.ma.masked_invalid(t_value, copy=False)
+-            return t_value[0] if is_scalar else t_value
+-
+         def inverse(self, value):
+             if not self.scaled():
+                 raise ValueError("Not invertible until scaled")
+@@ -1513,30 +1199,6 @@ class FuncNorm(Normalize):
+     """
+     Arbitrary normalization using functions for the forward and inverse.
+ 
+-    Parameters
+-    ----------
+-    functions : (callable, callable)
+-        two-tuple of the forward and inverse functions for the normalization.
+-        The forward function must be monotonic.
+-
+-        Both functions must have the signature ::
+-
+-           def forward(values: array-like) -> array-like
+-
+-    vmin, vmax : float or None
+-        If *vmin* and/or *vmax* is not given, they are initialized from the
+-        minimum and maximum value, respectively, of the first input
+-        processed; i.e., ``__call__(A)`` calls ``autoscale_None(A)``.
+-
+-    clip : bool, default: False
+-        If ``True`` values falling outside the range ``[vmin, vmax]``,
+-        are mapped to 0 or 1, whichever is closer, and masked values are
+-        set to 1.  If ``False`` masked values remain masked.
+-
+-        Clipping silently defeats the purpose of setting the over, under,
+-        and masked colors in a colormap, so it is likely to lead to
+-        surprises; therefore the default is ``clip=False``.
+-    """
+ 
+ 
+ @_make_norm_from_scale(functools.partial(scale.LogScale, nonpositive="mask"))
+@@ -1566,20 +1228,6 @@ class SymLogNorm(Normalize):
+     *linthresh* allows the user to specify the size of this range
+     (-*linthresh*, *linthresh*).
+ 
+-    Parameters
+-    ----------
+-    linthresh : float
+-        The range within which the plot is linear (to avoid having the plot
+-        go to infinity around zero).
+-    linscale : float, default: 1
+-        This allows the linear range (-*linthresh* to *linthresh*) to be
+-        stretched relative to the logarithmic range. Its value is the
+-        number of decades to use for each half of the linear range. For
+-        example, when *linscale* == 1.0 (the default), the space used for
+-        the positive and negative halves of the linear range will be equal
+-        to one decade in the logarithmic range.
+-    base : float, default: 10
+-    """
+ 
+     @property
+     def linthresh(self):
+@@ -1599,10 +1247,6 @@ class PowerNorm(Normalize):
+         super().__init__(vmin, vmax, clip)
+         self.gamma = gamma
+ 
+-    def __call__(self, value, clip=None):
+-        if clip is None:
+-            clip = self.clip
+-
+         result, is_scalar = self.process_value(value)
+ 
+         self.autoscale_None(result)
+@@ -1653,43 +1297,6 @@ class BoundaryNorm(Normalize):
+     conversions back and forth between integer and floating point.
+     """
+     def __init__(self, boundaries, ncolors, clip=False, *, extend='neither'):
+-        """
+-        Parameters
+-        ----------
+-        boundaries : array-like
+-            Monotonically increasing sequence of at least 2 boundaries.
+-        ncolors : int
+-            Number of colors in the colormap to be used.
+-        clip : bool, optional
+-            If clip is ``True``, out of range values are mapped to 0 if they
+-            are below ``boundaries[0]`` or mapped to ``ncolors - 1`` if they
+-            are above ``boundaries[-1]``.
+-
+-            If clip is ``False``, out of range values are mapped to -1 if
+-            they are below ``boundaries[0]`` or mapped to *ncolors* if they are
+-            above ``boundaries[-1]``. These are then converted to valid indices
+-            by `Colormap.__call__`.
+-        extend : {'neither', 'both', 'min', 'max'}, default: 'neither'
+-            Extend the number of bins to include one or both of the
+-            regions beyond the boundaries.  For example, if ``extend``
+-            is 'min', then the color to which the region between the first
+-            pair of boundaries is mapped will be distinct from the first
+-            color in the colormap, and by default a
+-            `~matplotlib.colorbar.Colorbar` will be drawn with
+-            the triangle extension on the left or lower end.
+-
+-        Returns
+-        -------
+-        int16 scalar or array
+-
+-        Notes
+-        -----
+-        *boundaries* defines the edges of bins, and data falling within a bin
+-        is mapped to the color with the same index.
+-
+-        If the number of bins, including any extensions, is less than
+-        *ncolors*, the color index is chosen by linear interpolation, mapping
+-        the ``[0, nbins - 1]`` range onto the ``[0, ncolors - 1]`` range.
+         """
+         if clip and extend != 'neither':
+             raise ValueError("'clip=True' is not compatible with 'extend'")
+@@ -1717,10 +1324,6 @@ class BoundaryNorm(Normalize):
+                              f"{ncolors}; ncolors must equal or exceed the "
+                              "number of bins")
+ 
+-    def __call__(self, value, clip=None):
+-        if clip is None:
+-            clip = self.clip
+-
+         xx, is_scalar = self.process_value(value)
+         mask = np.ma.getmaskarray(xx)
+         # Fill masked values a value above the upper boundary
+@@ -1771,9 +1374,6 @@ class NoNorm(Normalize):
+     Dummy replacement for `Normalize`, for the case where we want to use
+     indices directly in a `~matplotlib.cm.ScalarMappable`.
+     """
+-    def __call__(self, value, clip=None):
+-        return value
+-
+     def inverse(self, value):
+         return value
+ 
+@@ -1783,16 +1383,6 @@ def rgb_to_hsv(arr):
+     Convert float rgb values (in the range [0, 1]), in a numpy array to hsv
+     values.
+ 
+-    Parameters
+-    ----------
+-    arr : (..., 3) array-like
+-       All values must be in the range [0, 1]
+-
+-    Returns
+-    -------
+-    (..., 3) ndarray
+-       Colors converted to hsv values in range [0, 1]
+-    """
+     arr = np.asarray(arr)
+ 
+     # check length of the last dimension, should be _some_ sort of rgb
+@@ -1834,16 +1424,6 @@ def hsv_to_rgb(hsv):
+     """
+     Convert hsv values to rgb.
+ 
+-    Parameters
+-    ----------
+-    hsv : (..., 3) array-like
+-       All values assumed to be in range [0, 1]
+-
+-    Returns
+-    -------
+-    (..., 3) ndarray
+-       Colors converted to RGB values in range [0, 1]
+-    """
+     hsv = np.asarray(hsv)
+ 
+     # check length of the last dimension, should be _some_ sort of rgb
+@@ -1940,23 +1520,6 @@ class LightSource:
+         (measured up from the plane of the surface) of the light source
+         in degrees.
+ 
+-        Parameters
+-        ----------
+-        azdeg : float, default: 315 degrees (from the northwest)
+-            The azimuth (0-360, degrees clockwise from North) of the light
+-            source.
+-        altdeg : float, default: 45 degrees
+-            The altitude (0-90, degrees up from horizontal) of the light
+-            source.
+-
+-        Notes
+-        -----
+-        For backwards compatibility, the parameters *hsv_min_val*,
+-        *hsv_max_val*, *hsv_min_sat*, and *hsv_max_sat* may be supplied at
+-        initialization as well.  However, these parameters will only be used if
+-        "blend_mode='hsv'" is passed into `shade` or `shade_rgb`.
+-        See the documentation for `blend_hsv` for more details.
+-        """
+         self.azdeg = azdeg
+         self.altdeg = altdeg
+         self.hsv_min_val = hsv_min_val
+@@ -1985,33 +1548,6 @@ class LightSource:
+         This computes the normal vectors for the surface, and then passes them
+         on to `shade_normals`
+ 
+-        Parameters
+-        ----------
+-        elevation : 2D array-like
+-            The height values used to generate an illumination map
+-        vert_exag : number, optional
+-            The amount to exaggerate the elevation values by when calculating
+-            illumination. This can be used either to correct for differences in
+-            units between the x-y coordinate system and the elevation
+-            coordinate system (e.g. decimal degrees vs. meters) or to
+-            exaggerate or de-emphasize topographic effects.
+-        dx : number, optional
+-            The x-spacing (columns) of the input *elevation* grid.
+-        dy : number, optional
+-            The y-spacing (rows) of the input *elevation* grid.
+-        fraction : number, optional
+-            Increases or decreases the contrast of the hillshade.  Values
+-            greater than one will cause intermediate values to move closer to
+-            full illumination or shadow (and clipping any values that move
+-            beyond 0 or 1). Note that this is not visually or mathematically
+-            the same as vertical exaggeration.
+-
+-        Returns
+-        -------
+-        ndarray
+-            A 2D array of illumination values between 0-1, where 0 is
+-            completely in shadow and 1 is completely illuminated.
+-        """
+ 
+         # Because most image and raster GIS data has the first row in the array
+         # as the "top" of the image, dy is implicitly negative.  This is
+@@ -2040,21 +1576,6 @@ class LightSource:
+         that slope toward the sun should brighten while those sides facing away
+         should become darker.
+ 
+-        Parameters
+-        ----------
+-        fraction : number, optional
+-            Increases or decreases the contrast of the hillshade.  Values
+-            greater than one will cause intermediate values to move closer to
+-            full illumination or shadow (and clipping any values that move
+-            beyond 0 or 1). Note that this is not visually or mathematically
+-            the same as vertical exaggeration.
+-
+-        Returns
+-        -------
+-        ndarray
+-            A 2D array of illumination values between 0-1, where 0 is
+-            completely in shadow and 1 is completely illuminated.
+-        """
+ 
+         intensity = normals.dot(self.direction)
+ 
+@@ -2082,60 +1603,6 @@ class LightSource:
+         Combine colormapped data values with an illumination intensity map
+         (a.k.a.  "hillshade") of the values.
+ 
+-        Parameters
+-        ----------
+-        data : 2D array-like
+-            The height values used to generate a shaded map.
+-        cmap : `~matplotlib.colors.Colormap`
+-            The colormap used to color the *data* array. Note that this must be
+-            a `~matplotlib.colors.Colormap` instance.  For example, rather than
+-            passing in ``cmap='gist_earth'``, use
+-            ``cmap=plt.get_cmap('gist_earth')`` instead.
+-        norm : `~matplotlib.colors.Normalize` instance, optional
+-            The normalization used to scale values before colormapping. If
+-            None, the input will be linearly scaled between its min and max.
+-        blend_mode : {'hsv', 'overlay', 'soft'} or callable, optional
+-            The type of blending used to combine the colormapped data
+-            values with the illumination intensity.  Default is
+-            "overlay".  Note that for most topographic surfaces,
+-            "overlay" or "soft" appear more visually realistic. If a
+-            user-defined function is supplied, it is expected to
+-            combine an MxNx3 RGB array of floats (ranging 0 to 1) with
+-            an MxNx1 hillshade array (also 0 to 1).  (Call signature
+-            ``func(rgb, illum, **kwargs)``) Additional kwargs supplied
+-            to this function will be passed on to the *blend_mode*
+-            function.
+-        vmin : float or None, optional
+-            The minimum value used in colormapping *data*. If *None* the
+-            minimum value in *data* is used. If *norm* is specified, then this
+-            argument will be ignored.
+-        vmax : float or None, optional
+-            The maximum value used in colormapping *data*. If *None* the
+-            maximum value in *data* is used. If *norm* is specified, then this
+-            argument will be ignored.
+-        vert_exag : number, optional
+-            The amount to exaggerate the elevation values by when calculating
+-            illumination. This can be used either to correct for differences in
+-            units between the x-y coordinate system and the elevation
+-            coordinate system (e.g. decimal degrees vs. meters) or to
+-            exaggerate or de-emphasize topography.
+-        dx : number, optional
+-            The x-spacing (columns) of the input *elevation* grid.
+-        dy : number, optional
+-            The y-spacing (rows) of the input *elevation* grid.
+-        fraction : number, optional
+-            Increases or decreases the contrast of the hillshade.  Values
+-            greater than one will cause intermediate values to move closer to
+-            full illumination or shadow (and clipping any values that move
+-            beyond 0 or 1). Note that this is not visually or mathematically
+-            the same as vertical exaggeration.
+-        Additional kwargs are passed on to the *blend_mode* function.
+-
+-        Returns
+-        -------
+-        ndarray
+-            An MxNx4 array of floats ranging between 0-1.
+-        """
+         if vmin is None:
+             vmin = data.min()
+         if vmax is None:
+@@ -2157,46 +1624,6 @@ class LightSource:
+         Use this light source to adjust the colors of the *rgb* input array to
+         give the impression of a shaded relief map with the given *elevation*.
+ 
+-        Parameters
+-        ----------
+-        rgb : array-like
+-            An (M, N, 3) RGB array, assumed to be in the range of 0 to 1.
+-        elevation : array-like
+-            An (M, N) array of the height values used to generate a shaded map.
+-        fraction : number
+-            Increases or decreases the contrast of the hillshade.  Values
+-            greater than one will cause intermediate values to move closer to
+-            full illumination or shadow (and clipping any values that move
+-            beyond 0 or 1). Note that this is not visually or mathematically
+-            the same as vertical exaggeration.
+-        blend_mode : {'hsv', 'overlay', 'soft'} or callable, optional
+-            The type of blending used to combine the colormapped data values
+-            with the illumination intensity.  For backwards compatibility, this
+-            defaults to "hsv". Note that for most topographic surfaces,
+-            "overlay" or "soft" appear more visually realistic. If a
+-            user-defined function is supplied, it is expected to combine an
+-            MxNx3 RGB array of floats (ranging 0 to 1) with an MxNx1 hillshade
+-            array (also 0 to 1).  (Call signature
+-            ``func(rgb, illum, **kwargs)``)
+-            Additional kwargs supplied to this function will be passed on to
+-            the *blend_mode* function.
+-        vert_exag : number, optional
+-            The amount to exaggerate the elevation values by when calculating
+-            illumination. This can be used either to correct for differences in
+-            units between the x-y coordinate system and the elevation
+-            coordinate system (e.g. decimal degrees vs. meters) or to
+-            exaggerate or de-emphasize topography.
+-        dx : number, optional
+-            The x-spacing (columns) of the input *elevation* grid.
+-        dy : number, optional
+-            The y-spacing (rows) of the input *elevation* grid.
+-        Additional kwargs are passed on to the *blend_mode* function.
+-
+-        Returns
+-        -------
+-        ndarray
+-            An (m, n, 3) array of floats ranging between 0-1.
+-        """
+         # Calculate the "hillshade" intensity.
+         intensity = self.hillshade(elevation, vert_exag, dx, dy, fraction)
+         intensity = intensity[..., np.newaxis]
+@@ -2239,30 +1666,6 @@ class LightSource:
+         chose so that completely shaded points are nearly black (s = 1, v = 0)
+         and completely illuminated points are nearly white (s = 0, v = 1).
+ 
+-        Parameters
+-        ----------
+-        rgb : ndarray
+-            An MxNx3 RGB array of floats ranging from 0 to 1 (color image).
+-        intensity : ndarray
+-            An MxNx1 array of floats ranging from 0 to 1 (grayscale image).
+-        hsv_max_sat : number, default: 1
+-            The maximum saturation value that the *intensity* map can shift the
+-            output image to.
+-        hsv_min_sat : number, optional
+-            The minimum saturation value that the *intensity* map can shift the
+-            output image to. Defaults to 0.
+-        hsv_max_val : number, optional
+-            The maximum value ("v" in "hsv") that the *intensity* map can shift
+-            the output image to. Defaults to 1.
+-        hsv_min_val : number, optional
+-            The minimum value ("v" in "hsv") that the *intensity* map can shift
+-            the output image to. Defaults to 0.
+-
+-        Returns
+-        -------
+-        ndarray
+-            An MxNx3 RGB array representing the combined images.
+-        """
+         # Backward compatibility...
+         if hsv_max_sat is None:
+             hsv_max_sat = self.hsv_max_sat
+@@ -2301,36 +1704,12 @@ class LightSource:
+         Combine an rgb image with an intensity map using "soft light" blending,
+         using the "pegtop" formula.
+ 
+-        Parameters
+-        ----------
+-        rgb : ndarray
+-            An MxNx3 RGB array of floats ranging from 0 to 1 (color image).
+-        intensity : ndarray
+-            An MxNx1 array of floats ranging from 0 to 1 (grayscale image).
+-
+-        Returns
+-        -------
+-        ndarray
+-            An MxNx3 RGB array representing the combined images.
+-        """
+         return 2 * intensity * rgb + (1 - 2 * intensity) * rgb**2
+ 
+     def blend_overlay(self, rgb, intensity):
+         """
+         Combines an rgb image with an intensity map using "overlay" blending.
+ 
+-        Parameters
+-        ----------
+-        rgb : ndarray
+-            An MxNx3 RGB array of floats ranging from 0 to 1 (color image).
+-        intensity : ndarray
+-            An MxNx1 array of floats ranging from 0 to 1 (grayscale image).
+-
+-        Returns
+-        -------
+-        ndarray
+-            An MxNx3 RGB array representing the combined images.
+-        """
+         low = 2 * intensity * rgb
+         high = 1 - 2 * (1 - intensity) * (1 - rgb)
+         return np.where(rgb <= 0.5, low, high)
+@@ -2341,24 +1720,6 @@ def from_levels_and_colors(levels, colors, extend='neither'):
+     A helper routine to generate a cmap and a norm instance which
+     behave similar to contourf's levels and colors arguments.
+ 
+-    Parameters
+-    ----------
+-    levels : sequence of numbers
+-        The quantization levels used to construct the `BoundaryNorm`.
+-        Value ``v`` is quantized to level ``i`` if ``lev[i] <= v < lev[i+1]``.
+-    colors : sequence of colors
+-        The fill color to use for each level. If *extend* is "neither" there
+-        must be ``n_level - 1`` colors. For an *extend* of "min" or "max" add
+-        one extra color, and for an *extend* of "both" add two colors.
+-    extend : {'neither', 'min', 'max', 'both'}, optional
+-        The behaviour when a value falls out of range of the given levels.
+-        See `~.Axes.contourf` for details.
+-
+-    Returns
+-    -------
+-    cmap : `~matplotlib.colors.Normalize`
+-    norm : `~matplotlib.colors.Colormap`
+-    """
+     slice_map = {
+         'both': slice(1, -1),
+         'min': slice(1, None),
+@@ -2391,3 +1752,42 @@ def from_levels_and_colors(levels, colors, extend='neither'):
+ 
+     norm = BoundaryNorm(levels, ncolors=n_data_colors)
+     return cmap, norm
++    def __call__(self, value, clip=None):
++        value, is_scalar = self.process_value(value)
++        self.autoscale_None(value)
++        if self.vmin > self.vmax:
++            raise ValueError("vmin must be less or equal to vmax")
++        if self.vmin == self.vmax:
++            return np.full_like(value, 0)
++        if clip is None:
++            clip = self.clip
++        # Mask or clip vmin and vmax if invalid
++        vmin = self.vmin
++        vmax = self.vmax
++        if vmin is None or vmax is None or vmin <= 0 or vmax <= 0 or not np.isfinite(vmin) or not np.isfinite(vmax):
++            vmin = np.nextafter(0, 1)
++            vmax = max(vmax, vmin * 10 if vmax is not None and vmax > 0 else vmin * 10)
++        t_vmin, t_vmax = self._trf.transform([vmin, vmax])
++        if not np.isfinite([t_vmin, t_vmax]).all():
++            raise ValueError("Invalid vmin or vmax after masking/clipping")
++        self.vmin = vmin
++        self.vmax = vmax
++        if clip:
++            value = np.clip(value, self.vmin, self.vmax)
++        t_value = self._trf.transform(value).reshape(np.shape(value))
++        t_value -= t_vmin
++        t_value /= (t_vmax - t_vmin)
++        t_value = np.ma.masked_invalid(t_value, copy=False)
++        return t_value[0] if is_scalar else t_value
++def _to_rgba_no_colorcycle(c, alpha=None):
++    r"""
++    Convert 'c' to an RGBA color, with no support for color-cycle syntax.
++
++    If *alpha* is given, force the alpha value of the returned RGBA tuple
++    to *alpha*. Otherwise, the alpha value from *c* is used, if it has alpha
++    information, or defaults to 1.
++
++    *alpha* is ignored for the color value ``"none"`` (case-insensitive),
++    which always maps to ``(0, 0, 0, 0)``.
++    """
++    orig_c = c

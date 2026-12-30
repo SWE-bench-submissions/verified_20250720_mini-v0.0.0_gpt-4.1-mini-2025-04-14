@@ -1,0 +1,103 @@
+diff --git a/django/forms/models.py b/django/forms/models.py
+index 422bc5d178..4d75f1b32d 100644
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -1104,7 +1104,7 @@ class InlineForeignKeyField(Field):
+     """
+     widget = HiddenInput
+     default_error_messages = {
+-        'invalid_choice': _('The inline value did not match the parent instance.'),
++        'invalid_choice': lambda value: f'Select a valid choice. {value} is not one of the available choices.',
+     }
+ 
+     def __init__(self, parent_instance, *args, pk_field=False, to_field=None, **kwargs):
+@@ -1184,14 +1184,11 @@ class ModelChoiceIterator:
+ 
+ 
+ class ModelChoiceField(ChoiceField):
++    iterator = ModelChoiceIterator
+     """A ChoiceField whose choices are a model QuerySet."""
+-    # This class is a subclass of ChoiceField for purity, but it doesn't
+-    # actually use any of ChoiceField's implementation.
+     default_error_messages = {
+-        'invalid_choice': _('Select a valid choice. That choice is not one of'
+-                            ' the available choices.'),
++        'invalid_choice': lambda value: f'Select a valid choice. {value} is not one of the available choices.',
+     }
+-    iterator = ModelChoiceIterator
+ 
+     def __init__(self, queryset, *, empty_label="---------",
+                  required=True, widget=None, label=None, initial=None,
+@@ -1299,16 +1296,11 @@ class ModelChoiceField(ChoiceField):
+ 
+ 
+ class ModelMultipleChoiceField(ModelChoiceField):
+-    """A MultipleChoiceField whose choices are a model QuerySet."""
+-    widget = SelectMultiple
+-    hidden_widget = MultipleHiddenInput
+     default_error_messages = {
+         'invalid_list': _('Enter a list of values.'),
+-        'invalid_choice': _('Select a valid choice. %(value)s is not one of the'
+-                            ' available choices.'),
+-        'invalid_pk_value': _('“%(pk)s” is not a valid value.')
++        'invalid_choice': lambda value: f'Select a valid choice. {value} is not one of the available choices.',
++        'invalid_pk_value': _('“%(pk)s” is not a valid value.'),
+     }
+-
+     def __init__(self, queryset, **kwargs):
+         super().__init__(queryset, empty_label=None, **kwargs)
+ 
+diff --git a/test_modelchoicefield.py b/test_modelchoicefield.py
+new file mode 100644
+index 0000000000..62c24260a6
+--- /dev/null
++++ b/test_modelchoicefield.py
+@@ -0,0 +1,48 @@
++import django
++from django.conf import settings
++
++settings.configure(
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    }
++)
++django.setup()
++
++from django.core.exceptions import ValidationError
++from django.forms.models import ModelChoiceField
++from django.db import models
++
++class DummyModel(models.Model):
++    name = models.CharField(max_length=100)
++
++    class Meta:
++        app_label = 'tests'
++
++class DummyQuerySet:
++    def __init__(self):
++        self.model = DummyModel
++    def get(self, **kwargs):
++        if kwargs.get('pk') == 1:
++            return DummyModel()
++        raise DummyModel.DoesNotExist()
++    def all(self):
++        return self
++    def __iter__(self):
++        return iter([DummyModel()])
++    def filter(self, **kwargs):
++        if kwargs.get('pk') == 1:
++            return [DummyModel()]
++        return []
++
++field = ModelChoiceField(queryset=DummyQuerySet())
++
++try:
++    field.to_python(2)
++except ValidationError as e:
++    print(str(e))

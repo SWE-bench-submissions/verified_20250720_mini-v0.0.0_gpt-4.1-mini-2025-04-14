@@ -1,0 +1,38 @@
+diff --git a/parse_expr_search.json b/parse_expr_search.json
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/sympy/parsing/sympy_parser.py b/sympy/parsing/sympy_parser.py
+index 52711d1324..bff3f9acad 100644
+--- a/sympy/parsing/sympy_parser.py
++++ b/sympy/parsing/sympy_parser.py
+@@ -1100,6 +1100,30 @@ def evaluateFalse(s: str):
+ 
+ 
+ class EvaluateFalseTransformer(ast.NodeTransformer):
++    def visit_Compare(self, node):
++        self.generic_visit(node)
++        ops_map = {
++            ast.Lt: "Lt",
++            ast.LtE: "Le",
++            ast.Gt: "Gt",
++            ast.GtE: "Ge",
++            ast.Eq: "Eq",
++            ast.NotEq: "Ne"
++        }
++        if len(node.ops) == 1 and isinstance(node.ops[0], tuple(ops_map.keys())):
++            op_type = type(node.ops[0])
++            sympy_class = ops_map[op_type]
++            left = node.left
++            right = node.comparators[0]
++            new_node = ast.Call(
++                func=ast.Name(id=sympy_class, ctx=ast.Load()),
++                args=[left, right],
++                keywords=[ast.keyword(arg="evaluate", value=ast.NameConstant(value=False, ctx=ast.Load()))],
++                starargs=None,
++                kwargs=None
++            )
++            return new_node
++        return node
+     operators = {
+         ast.Add: 'Add',
+         ast.Mult: 'Mul',

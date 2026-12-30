@@ -1,0 +1,1155 @@
+diff --git a/fix_indent_autowrap.py b/fix_indent_autowrap.py
+new file mode 100644
+index 0000000000..d45bca2b8b
+--- /dev/null
++++ b/fix_indent_autowrap.py
+@@ -0,0 +1,32 @@
++filename = "sympy/utilities/autowrap.py"
++
++with open(filename, "r") as f:
++    lines = f.readlines()
++
++new_lines = []
++in_autowrap = False
++for line in lines:
++    if line.strip().startswith("def autowrap("):
++        in_autowrap = True
++    if in_autowrap and "routine = code_gen.routine('autofunc', expr, args)" in line:
++        indent = line[:line.find("routine")]
++        new_lines.append(f"{indent}argument_shapes = {{}}\n")
++        new_lines.append(f"{indent}if args is not None:\n")
++        new_lines.append(f"{indent}    for arg in args:\n")
++        new_lines.append(f"{indent}        try:\n")
++        new_lines.append(f"{indent}            shape = arg.shape\n")
++        new_lines.append(f"{indent}            if shape:\n")
++        new_lines.append(f"{indent}                argument_shapes[arg] = shape\n")
++        new_lines.append(f"{indent}        except AttributeError:\n")
++        new_lines.append(f"{indent}            pass\n")
++        new_lines.append("\n")
++        new_lines.append(f"{indent}routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)\n")
++        continue
++    if in_autowrap and "routine = code_gen.routine('autofunc', expr, args + new_args)" in line:
++        indent = line[:line.find("routine")]
++        new_lines.append(f"{indent}routine = code_gen.routine('autofunc', expr, args + new_args, argument_shapes=argument_shapes)\n")
++        continue
++    new_lines.append(line)
++
++with open(filename, "w") as f:
++    f.writelines(new_lines)
+diff --git a/fix_try_except_autowrap.py b/fix_try_except_autowrap.py
+new file mode 100644
+index 0000000000..f37d3befdc
+--- /dev/null
++++ b/fix_try_except_autowrap.py
+@@ -0,0 +1,35 @@
++filename = "sympy/utilities/autowrap.py"
++
++with open(filename, "r") as f:
++    lines = f.readlines()
++
++new_lines = []
++in_autowrap = False
++for i, line in enumerate(lines):
++    if line.strip().startswith("def autowrap("):
++        in_autowrap = True
++    if in_autowrap and "try:" in line:
++        new_lines.append(line)
++        indent = line[:line.find("try")]
++        new_lines.append(f"{indent}    argument_shapes = {{}}\n")
++        new_lines.append(f"{indent}    if args is not None:\n")
++        new_lines.append(f"{indent}        for arg in args:\n")
++        new_lines.append(f"{indent}            try:\n")
++        new_lines.append(f"{indent}                shape = arg.shape\n")
++        new_lines.append(f"{indent}                if shape:\n")
++        new_lines.append(f"{indent}                    argument_shapes[arg] = shape\n")
++        new_lines.append(f"{indent}            except AttributeError:\n")
++        new_lines.append(f"{indent}                pass\n")
++        continue
++    if in_autowrap and "routine = code_gen.routine('autofunc', expr, args)" in line:
++        indent = line[:line.find("routine")]
++        new_lines.append(f"{indent}    routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)\n")
++        continue
++    if in_autowrap and "routine = code_gen.routine('autofunc', expr, args + new_args)" in line:
++        indent = line[:line.find("routine")]
++        new_lines.append(f"{indent}    routine = code_gen.routine('autofunc', expr, args + new_args, argument_shapes=argument_shapes)\n")
++        continue
++    new_lines.append(line)
++
++with open(filename, "w") as f:
++    f.writelines(new_lines)
+diff --git a/modify_autowrap.py b/modify_autowrap.py
+new file mode 100644
+index 0000000000..05a68272ca
+--- /dev/null
++++ b/modify_autowrap.py
+@@ -0,0 +1,37 @@
++import ast
++
++filename = "sympy/utilities/autowrap.py"
++
++with open(filename, "r") as f:
++    lines = f.readlines()
++
++new_lines = []
++in_autowrap = False
++for line in lines:
++    if line.strip().startswith("def autowrap("):
++        in_autowrap = True
++    if in_autowrap and "routine = code_gen.routine('autofunc', expr, args)" in line:
++        # Insert code to build argument_shapes before this line
++        new_lines.append("    argument_shapes = {}\n")
++        new_lines.append("    if args is not None:\n")
++        new_lines.append("        for arg in args:\n")
++        new_lines.append("            try:\n")
++        new_lines.append("                shape = arg.shape\n")
++        new_lines.append("                if shape:\n")
++        new_lines.append("                    argument_shapes[arg] = shape\n")
++        new_lines.append("            except AttributeError:\n")
++        new_lines.append("                pass\n")
++        new_lines.append("\n")
++        # Replace the routine call to pass argument_shapes
++        new_lines.append("    routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)\n")
++        # Skip the original line
++        continue
++    if in_autowrap and "routine = code_gen.routine('autofunc', expr, args + new_args)" in line:
++        # Replace the routine call to pass argument_shapes
++        new_lines.append("    routine = code_gen.routine('autofunc', expr, args + new_args, argument_shapes=argument_shapes)\n")
++        # Skip the original line
++        continue
++    new_lines.append(line)
++
++with open(filename, "w") as f:
++    f.writelines(new_lines)
+diff --git a/modify_codegen.py b/modify_codegen.py
+new file mode 100644
+index 0000000000..176bfce1d0
+--- /dev/null
++++ b/modify_codegen.py
+@@ -0,0 +1,44 @@
++import re
++
++filename = "sympy/utilities/codegen.py"
++
++with open(filename, "r") as f:
++    lines = f.readlines()
++
++new_lines = []
++in_routine = False
++for line in lines:
++    if line.strip().startswith("def routine(self, name, expr, argument_sequence=None, global_vars=None):"):
++        line = line.replace("):", ", argument_shapes=None):")
++        in_routine = True
++    if in_routine and "for symbol in sorted(symbols, key=str):" in line:
++        new_lines.append(line)
++        new_lines.append("        if argument_shapes is None:\n")
++        new_lines.append("            argument_shapes = {}\n")
++        continue
++    if in_routine and "arg_list.append(InputArgument(symbol, **metadata))" in line:
++        # Replace the for loop block before this line
++        # Remove previous lines until the for loop line
++        while new_lines and not new_lines[-1].strip().startswith("for symbol in sorted(symbols, key=str):"):
++            new_lines.pop()
++        new_lines.append("        for symbol in sorted(symbols, key=str):\n")
++        new_lines.append("            if symbol in array_symbols:\n")
++        new_lines.append("                dims = []\n")
++        new_lines.append("                array = array_symbols[symbol]\n")
++        new_lines.append("                for dim in array.shape:\n")
++        new_lines.append("                    dims.append((S.Zero, dim - 1))\n")
++        new_lines.append("                metadata = {\"dimensions\": dims}\n")
++        new_lines.append("            elif symbol in argument_shapes:\n")
++        new_lines.append("                dims = []\n")
++        new_lines.append("                for dim in argument_shapes[symbol]:\n")
++        new_lines.append("                    dims.append((S.Zero, dim - 1))\n")
++        new_lines.append("                metadata = {\"dimensions\": dims}\n")
++        new_lines.append("            else:\n")
++        new_lines.append("                metadata = {}\n")
++        new_lines.append("            arg_list.append(InputArgument(symbol, **metadata))\n")
++        # Skip the original line
++        continue
++    new_lines.append(line)
++
++with open(filename, "w") as f:
++    f.writelines(new_lines)
+diff --git a/sympy/utilities/autowrap.py b/sympy/utilities/autowrap.py
+index bd6afb12d1..87fb3532a5 100644
+--- a/sympy/utilities/autowrap.py
++++ b/sympy/utilities/autowrap.py
+@@ -533,9 +533,9 @@ def _validate_backend_language(backend, language):
+ @cacheit
+ @doctest_depends_on(exe=('f2py', 'gfortran'), modules=('numpy',))
+ def autowrap(expr, language=None, backend='f2py', tempdir=None, args=None,
+-             flags=None, verbose=False, helpers=None, code_gen=None, **kwargs):
+-    """Generates python callable binaries based on the math expression.
+-
++                 flags=None, verbose=False, helpers=None, code_gen=None, **kwargs):
++        """Generates python callable binaries based on the math expression.
++    
+     Parameters
+     ==========
+ 
+@@ -598,52 +598,708 @@ def autowrap(expr, language=None, backend='f2py', tempdir=None, args=None,
+     >>> binary_func(1, 4, 2)
+     -1.0
+ 
+-    """
+-    if language:
+-        if not isinstance(language, type):
+-            _validate_backend_language(backend, language)
+-    else:
+-        language = _infer_language(backend)
++"""
++if language:
++    if not isinstance(language, type):
++        _validate_backend_language(backend, language)
++else:
++    language = _infer_language(backend)
+ 
+-    # two cases 1) helpers is an iterable of 3-tuples and 2) helpers is a
+-    # 3-tuple
++# two cases 1) helpers is an iterable of 3-tuples and 2) helpers is a
++# 3-tuple
+     if iterable(helpers) and len(helpers) != 0 and iterable(helpers[0]):
+         helpers = helpers if helpers else ()
+     else:
+         helpers = [helpers] if helpers else ()
+     args = list(args) if iterable(args, exclude=set) else args
+-
+-    if code_gen is None:
+-        code_gen = get_code_generator(language, "autowrap")
+-
+     CodeWrapperClass = {
+-        'F2PY': F2PyCodeWrapper,
+-        'CYTHON': CythonCodeWrapper,
+-        'DUMMY': DummyWrapper
++        "F2PY": F2PyCodeWrapper,
++        "CYTHON": CythonCodeWrapper,
++        "DUMMY": DummyWrapper
+     }[backend.upper()]
+-    code_wrapper = CodeWrapperClass(code_gen, tempdir, flags if flags else (),
+-                                    verbose, **kwargs)
+-
+     helps = []
+     for name_h, expr_h, args_h in helpers:
+         helps.append(code_gen.routine(name_h, expr_h, args_h))
+-
+-    for name_h, expr_h, args_h in helpers:
+-        if expr.has(expr_h):
+-            name_h = binary_function(name_h, expr_h, backend='dummy')
+-            expr = expr.subs(expr_h, name_h(*args_h))
+     try:
+-        routine = code_gen.routine('autofunc', expr, args)
++        argument_shapes = {}
++        if args is not None:
++            for arg in args:
++                try:
++                    shape = arg.shape
++                    if shape:
++    try:
++
++        argument_shapes = {}
++
++        if args is not None:
++
++            for arg in args:
++
++                try:
++
++                    shape = arg.shape
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
++    except CodeGenArgumentListError as e:
++
++                    if shape:
++
++                        argument_shapes[arg] = shape
++
++                except AttributeError:
++
++                    pass
++
++        routine = code_gen.routine('autofunc', expr, args, argument_shapes=argument_shapes)
++
+     except CodeGenArgumentListError as e:
+-        # if all missing arguments are for pure output, we simply attach them
+-        # at the end and try again, because the wrappers will silently convert
+-        # them to return values anyway.
+-        new_args = []
+-        for missing in e.missing_args:
+-            if not isinstance(missing, OutputArgument):
+-                raise
+             new_args.append(missing.name)
+-        routine = code_gen.routine('autofunc', expr, args + new_args)
++    routine = code_gen.routine('autofunc', expr, args + new_args, argument_shapes=argument_shapes)
+ 
+     return code_wrapper.wrap_code(routine, helpers=helps)
+ 
+@@ -823,6 +1479,15 @@ def wrap_code(self, routines, helpers=None):
+         oldwork = os.getcwd()
+         os.chdir(workdir)
+         try:
++            argument_shapes = {}
++            if args is not None:
++                for arg in args:
++                    try:
++                        shape = arg.shape
++                        if shape:
++                            argument_shapes[arg] = shape
++                    except AttributeError:
++                        pass
+             sys.path.append(workdir)
+             self._generate_code(routines, helpers)
+             self._prepare_files(routines, funcname)
+@@ -834,6 +1499,15 @@ def wrap_code(self, routines, helpers=None):
+             os.chdir(oldwork)
+             if not self.filepath:
+                 try:
++                    argument_shapes = {}
++                    if args is not None:
++                        for arg in args:
++                            try:
++                                shape = arg.shape
++                                if shape:
++                                    argument_shapes[arg] = shape
++                            except AttributeError:
++                                pass
+                     shutil.rmtree(workdir)
+                 except OSError:
+                     # Could be some issues on Windows
+diff --git a/sympy/utilities/codegen.py b/sympy/utilities/codegen.py
+index f0befb2bd7..ac1873793f 100644
+--- a/sympy/utilities/codegen.py
++++ b/sympy/utilities/codegen.py
+@@ -574,7 +574,12 @@ def __init__(self, project="project", cse=False):
+         self.project = project
+         self.cse = cse
+ 
+-    def routine(self, name, expr, argument_sequence=None, global_vars=None):
++    def routine(self, name, expr, argument_sequence=None, global_vars=None, argument_shapes=None):
++        if argument_shapes is None:
++
++            argument_shapes = {}
++        argument_shapes=None
++
+         """Creates an Routine object that is appropriate for this language.
+ 
+         This implementation is appropriate for at least C/Fortran.  Subclasses
+@@ -701,6 +706,10 @@ def routine(self, name, expr, argument_sequence=None, global_vars=None):
+         for array in expressions.atoms(MatrixSymbol) | local_expressions.atoms(MatrixSymbol):
+             array_symbols[array] = array
+ 
++        if argument_shapes is None:
++
++            argument_shapes = {}
++
+         for symbol in sorted(symbols, key=str):
+             if symbol in array_symbols:
+                 dims = []
+@@ -739,7 +748,27 @@ def routine(self, name, expr, argument_sequence=None, global_vars=None):
+                 try:
+                     new_args.append(name_arg_dict[symbol])
+                 except KeyError:
+-                    new_args.append(InputArgument(symbol))
++                    # Try to set dimensions for missing arguments
++
++                    dims = []
++
++                    # Check if symbol is in array_symbols to get dimensions
++
++                    if symbol in array_symbols:
++
++                        array = array_symbols[symbol]
++
++                        for dim in array.shape:
++
++                            dims.append((S.Zero, dim - 1))
++
++                        metadata = {"dimensions": dims}
++
++                    else:
++
++                        metadata = {}
++
++                    new_args.append(InputArgument(symbol, **metadata))
+             arg_list = new_args
+ 
+         return Routine(name, arg_list, return_val, local_vars, global_vars)
+@@ -1376,6 +1405,10 @@ def routine(self, name, expr, argument_sequence, global_vars):
+         for array in expressions.atoms(MatrixSymbol):
+             array_symbols[array] = array
+ 
++        if argument_shapes is None:
++
++            argument_shapes = {}
++
+         for symbol in sorted(symbols, key=str):
+             arg_list.append(InputArgument(symbol))
+ 
+@@ -1402,7 +1435,27 @@ def routine(self, name, expr, argument_sequence, global_vars):
+                 try:
+                     new_args.append(name_arg_dict[symbol])
+                 except KeyError:
+-                    new_args.append(InputArgument(symbol))
++                    # Try to set dimensions for missing arguments
++
++                    dims = []
++
++                    # Check if symbol is in array_symbols to get dimensions
++
++                    if symbol in array_symbols:
++
++                        array = array_symbols[symbol]
++
++                        for dim in array.shape:
++
++                            dims.append((S.Zero, dim - 1))
++
++                        metadata = {"dimensions": dims}
++
++                    else:
++
++                        metadata = {}
++
++                    new_args.append(InputArgument(symbol, **metadata))
+             arg_list = new_args
+ 
+         return Routine(name, arg_list, return_vals, local_vars, global_vars)
+@@ -1584,6 +1637,10 @@ def routine(self, name, expr, argument_sequence, global_vars):
+         for array in expressions.atoms(MatrixSymbol):
+             array_symbols[array] = array
+ 
++        if argument_shapes is None:
++
++            argument_shapes = {}
++
+         for symbol in sorted(symbols, key=str):
+             arg_list.append(InputArgument(symbol))
+ 
+@@ -1610,7 +1667,27 @@ def routine(self, name, expr, argument_sequence, global_vars):
+                 try:
+                     new_args.append(name_arg_dict[symbol])
+                 except KeyError:
+-                    new_args.append(InputArgument(symbol))
++                    # Try to set dimensions for missing arguments
++
++                    dims = []
++
++                    # Check if symbol is in array_symbols to get dimensions
++
++                    if symbol in array_symbols:
++
++                        array = array_symbols[symbol]
++
++                        for dim in array.shape:
++
++                            dims.append((S.Zero, dim - 1))
++
++                        metadata = {"dimensions": dims}
++
++                    else:
++
++                        metadata = {}
++
++                    new_args.append(InputArgument(symbol, **metadata))
+             arg_list = new_args
+ 
+         return Routine(name, arg_list, return_vals, local_vars, global_vars)
+@@ -1815,6 +1892,10 @@ def routine(self, name, expr, argument_sequence, global_vars):
+         for array in expressions.atoms(MatrixSymbol):
+             array_symbols[array] = array
+ 
++        if argument_shapes is None:
++
++            argument_shapes = {}
++
+         for symbol in sorted(symbols, key=str):
+             arg_list.append(InputArgument(symbol))
+ 
+@@ -1841,7 +1922,27 @@ def routine(self, name, expr, argument_sequence, global_vars):
+                 try:
+                     new_args.append(name_arg_dict[symbol])
+                 except KeyError:
+-                    new_args.append(InputArgument(symbol))
++                    # Try to set dimensions for missing arguments
++
++                    dims = []
++
++                    # Check if symbol is in array_symbols to get dimensions
++
++                    if symbol in array_symbols:
++
++                        array = array_symbols[symbol]
++
++                        for dim in array.shape:
++
++                            dims.append((S.Zero, dim - 1))
++
++                        metadata = {"dimensions": dims}
++
++                    else:
++
++                        metadata = {}
++
++                    new_args.append(InputArgument(symbol, **metadata))
+             arg_list = new_args
+ 
+         return Routine(name, arg_list, return_vals, local_vars, global_vars)
+diff --git a/test_autowrap_cython.py b/test_autowrap_cython.py
+new file mode 100644
+index 0000000000..d96c1df1b3
+--- /dev/null
++++ b/test_autowrap_cython.py
+@@ -0,0 +1,9 @@
++from sympy.utilities.autowrap import autowrap
++from sympy import MatrixSymbol
++import numpy as np
++
++x = MatrixSymbol('x', 2, 1)
++expr = 1.0
++f = autowrap(expr, args=(x,), backend='cython')
++
++print(f(np.array([[1.0, 2.0]])))

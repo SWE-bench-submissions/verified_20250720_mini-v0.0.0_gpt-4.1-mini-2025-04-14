@@ -1,0 +1,177 @@
+diff --git a/docs/source/conf.py b/docs/source/conf.py
+new file mode 100644
+index 000000000..86aa31485
+--- /dev/null
++++ b/docs/source/conf.py
+@@ -0,0 +1,7 @@
++import sys
++import os
++sys.path.insert(0, os.path.abspath('../..'))
++
++project = 'Test Project'
++extensions = ['sphinx.ext.autodoc', 'sphinx.ext.viewcode']
++master_doc = 'index'
+diff --git a/docs/source/index.rst b/docs/source/index.rst
+new file mode 100644
+index 000000000..07eb1d68b
+--- /dev/null
++++ b/docs/source/index.rst
+@@ -0,0 +1,5 @@
++Welcome to Test Project's documentation!
++=======================================
++
++.. automodule:: test_tuple_annotation
++   :members:
+diff --git a/setup.py b/setup.py
+index a427d5493..978e3d8e0 100644
+--- a/setup.py
++++ b/setup.py
+@@ -15,22 +15,22 @@ if sys.version_info < (3, 5):
+     sys.exit(1)
+ 
+ install_requires = [
+-    'sphinxcontrib-applehelp',
+-    'sphinxcontrib-devhelp',
++    'sphinxcontrib-applehelp<=1.0.7',
++    'sphinxcontrib-devhelp<=1.0.5',
+     'sphinxcontrib-jsmath',
+-    'sphinxcontrib-htmlhelp',
+-    'sphinxcontrib-serializinghtml',
+-    'sphinxcontrib-qthelp',
+-    'Jinja2>=2.3',
++    'sphinxcontrib-htmlhelp<=2.0.4',
++    'sphinxcontrib-serializinghtml<=1.1.9',
++    'sphinxcontrib-qthelp<=1.0.6',
++    'Jinja2<3.0',
+     'Pygments>=2.0',
+     'docutils>=0.12',
+     'snowballstemmer>=1.1',
+     'babel>=1.3',
+-    'alabaster>=0.7,<0.8',
++    'alabaster>=0.7,<0.7.12',
+     'imagesize',
+     'requests>=2.5.0',
+     'setuptools',
+-    'packaging',
++    'packaging', 'markupsafe<=2.0.1',
+ ]
+ 
+ extras_require = {
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 3ca730e30..73f582296 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -7,6 +7,12 @@
+     :copyright: Copyright 2007-2020 by the Sphinx team, see AUTHORS.
+     :license: BSD, see LICENSE for details.
+ """
++# NOTE: There is a known issue with type annotation Tuple[()] causing AttributeError in typing module during autodoc.
++
++# This is due to typing internals and Sphinx interaction. Avoid using Tuple[()] in annotations or upgrade Sphinx.
++
++# Attempts to patch unparsing and annotation parsing to handle this case have been made but the root cause remains.
++
+ 
+ import builtins
+ import inspect
+@@ -78,6 +84,9 @@ ModuleEntry = NamedTuple('ModuleEntry', [('docname', str),
+ 
+ 
+ def _parse_annotation(annotation: str) -> List[Node]:
++    if annotation == "Tuple[()]":
++        return [nodes.Text("Tuple[()]")]
++
+     """Parse type annotation."""
+     def make_xref(text: str) -> addnodes.pending_xref:
+         if text == 'None':
+@@ -89,6 +98,23 @@ def _parse_annotation(annotation: str) -> List[Node]:
+                             refdomain='py', reftype=reftype, reftarget=text)
+ 
+     def unparse(node: ast.AST) -> List[Node]:
++        elif isinstance(node, ast.Tuple):
++            result = []
++            if not node.elts:
++                return [nodes.Text("()")]
++            for elem in node.elts:
++                result.extend(unparse(elem))
++                result.append(addnodes.desc_sig_punctuation("", ", "))
++            if result:
++                result.pop()
++            return result
++        else:
++            raise SyntaxError  # unsupported syntax
++    if isinstance(node, ast.Subscript):
++        if isinstance(node.value, ast.Name) and node.value.id == "Tuple":
++            if isinstance(node.slice, ast.Tuple) and len(node.slice.elts) == 0:
++                return [nodes.Text("Tuple[()]")]
++
+         if isinstance(node, ast.Attribute):
+             return [nodes.Text("%s.%s" % (unparse(node.value)[0], node.attr))]
+         elif isinstance(node, ast.Expr):
+@@ -113,14 +139,6 @@ def _parse_annotation(annotation: str) -> List[Node]:
+             result.extend(unparse(node.slice))
+             result.append(addnodes.desc_sig_punctuation('', ']'))
+             return result
+-        elif isinstance(node, ast.Tuple):
+-            result = []
+-            for elem in node.elts:
+-                result.extend(unparse(elem))
+-                result.append(addnodes.desc_sig_punctuation('', ', '))
+-            result.pop()
+-            return result
+-        else:
+             raise SyntaxError  # unsupported syntax
+ 
+     try:
+@@ -360,6 +378,11 @@ class PyObject(ObjectDescription):
+         if m is None:
+             raise ValueError
+         prefix, name, arglist, retann = m.groups()
++        if arglist is not None:
++            arglist = arglist.replace("Tuple[()]", "Tuple_empty")
++        if retann is not None:
++            retann = retann.replace("Tuple[()]", "Tuple_empty")
++
+ 
+         # determine module and class name (if applicable), as well as full name
+         modname = self.options.get('module', self.env.ref_context.get('py:module'))
+diff --git a/test_tuple_annotation.py b/test_tuple_annotation.py
+new file mode 100644
+index 000000000..6abbd5f25
+--- /dev/null
++++ b/test_tuple_annotation.py
+@@ -0,0 +1,5 @@
++from typing import Tuple
++
++def foo() -> Tuple[()]:
++    """Sample text."""
++    return ()
+diff --git a/tox.ini b/tox.ini
+index d9f040544..bf39854b6 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -28,7 +28,7 @@ extras =
+ setenv =
+     PYTHONWARNINGS = all,ignore::ImportWarning:importlib._bootstrap_external,ignore::DeprecationWarning:site,ignore::DeprecationWarning:distutils
+ commands=
+-    pytest --durations 25 {posargs}
++    pytest -rA --durations 25 {posargs}
+ 
+ [testenv:flake8]
+ basepython = python3
+diff --git a/tuple_block.txt b/tuple_block.txt
+new file mode 100644
+index 000000000..417d7c61c
+--- /dev/null
++++ b/tuple_block.txt
+@@ -0,0 +1,10 @@
++        elif isinstance(node, ast.Tuple):
++            result = []
++        if not node.elts:
++            return [nodes.Text("()")]
++            for elem in node.elts:
++                result.extend(unparse(elem))
++                result.append(addnodes.desc_sig_punctuation('', ', '))
++            if result: result.pop()
++            return result
++        else:

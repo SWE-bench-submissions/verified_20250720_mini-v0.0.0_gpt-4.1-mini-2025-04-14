@@ -1,0 +1,294 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 81f8f79c71..1050b32616 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1197,17 +1197,36 @@ class Subquery(BaseExpression, Combinable):
+ 
+ 
+ class Exists(Subquery):
+-    template = 'EXISTS(%(subquery)s)'
+     output_field = fields.BooleanField()
+-
+     def __init__(self, queryset, negated=False, **kwargs):
+         self.negated = negated
+         super().__init__(queryset, **kwargs)
+-
+     def __invert__(self):
+         clone = self.copy()
+         clone.negated = not self.negated
+         return clone
++    def as_sql(self, compiler, connection, template=None, **extra_context):
++        from django.core.exceptions import EmptyResultSet
++        try:
++            query = self.query.exists(using=connection.alias)
++        except EmptyResultSet:
++            if self.negated:
++                return "1=1", []
++            return "1=0", []
++        subquery_compiler = query.get_compiler(using=connection.alias, elide_empty=False)
++        sql, params = super(Exists, self).as_sql(
++            subquery_compiler,
++            connection,
++            template=template,
++            query=query,
++            **extra_context,
++        )
++        if self.negated:
++            sql = "NOT {}".format(sql)
++        return sql, params
++        clone = self.copy()
++        clone.negated = not self.negated
++        return clone
+ 
+     def as_sql(self, compiler, connection, template=None, **extra_context):
+         query = self.query.exists(using=connection.alias)
+diff --git a/exists_as_sql_current.py b/exists_as_sql_current.py
+new file mode 100644
+index 0000000000..194689c2a3
+--- /dev/null
++++ b/exists_as_sql_current.py
+@@ -0,0 +1,16 @@
++class Exists(Subquery):
++    def as_sql(self, compiler, connection, template=None, **extra_context):
++        from django.core.exceptions import EmptyResultSet
++        try:
++            query = self.query.exists(using=connection.alias)
++        except EmptyResultSet:
++            if self.negated:
++                return "1=1", []
++            return "1=0", []
++        sql, params = super(Exists, self).as_sql(
++            compiler,
++            connection,
++            template=template,
++            query=query,
++            **extra_context,
++        )
+diff --git a/exists_as_sql_fix.patch b/exists_as_sql_fix.patch
+new file mode 100644
+index 0000000000..d59fdbee8b
+--- /dev/null
++++ b/exists_as_sql_fix.patch
+@@ -0,0 +1,60 @@
++--- a/django/db/models/expressions.py
+++++ b/django/db/models/expressions.py
++@@ -1199,17 +1199,33 @@
++-class Exists(Subquery):
++-    template = 'EXISTS(%(subquery)s)'
++-    output_field = fields.BooleanField()
++-
++-    def __init__(self, queryset, negated=False, **kwargs):
++-        self.negated = negated
++-        super().__init__(queryset, **kwargs)
++-
++-    def __invert__(self):
++-        clone = self.copy()
++-        clone.negated = not self.negated
++-        return clone
++-
++-    def as_sql(self, compiler, connection, template=None, **extra_context):
++-        query = self.query.exists(using=connection.alias)
++-        sql, params = super().as_sql(
++-            compiler,
++-            connection,
++-            template=template,
++-            query=query,
++-            **extra_context,
++-        )
++-        if self.negated:
++-            sql = 'NOT {}'.format(sql)
++-        return sql, params
+++class Exists(Subquery):
+++    template = 'EXISTS(%(subquery)s)'
+++    output_field = fields.BooleanField()
+++
+++    def __init__(self, queryset, negated=False, **kwargs):
+++        self.negated = negated
+++        super().__init__(queryset, **kwargs)
+++
+++    def __invert__(self):
+++        clone = self.copy()
+++        clone.negated = not self.negated
+++        return clone
+++
+++    def as_sql(self, compiler, connection, template=None, **extra_context):
+++        from django.core.exceptions import EmptyResultSet
+++        try:
+++            query = self.query.exists(using=connection.alias)
+++        except EmptyResultSet:
+++            # Return a SQL expression that always evaluates to false or true if negated
+++            if self.negated:
+++                return "1=1", []
+++            return "1=0", []
+++        sql, params = super(Exists, self).as_sql(
+++            compiler,
+++            connection,
+++            template=template,
+++            query=query,
+++            **extra_context,
+++        )
+++        if self.negated:
+++            sql = 'NOT {}'.format(sql)
+++        return sql, params
+diff --git a/exists_as_sql_fix2.patch b/exists_as_sql_fix2.patch
+new file mode 100644
+index 0000000000..1e5387d87f
+--- /dev/null
++++ b/exists_as_sql_fix2.patch
+@@ -0,0 +1,69 @@
++--- a/django/db/models/expressions.py
+++++ b/django/db/models/expressions.py
++@@ -1199,17 +1199,38 @@
++-class Exists(Subquery):
++-    template = 'EXISTS(%(subquery)s)'
++-    output_field = fields.BooleanField()
++-
++-    def __init__(self, queryset, negated=False, **kwargs):
++-        self.negated = negated
++-        super().__init__(queryset, **kwargs)
++-
++-    def __invert__(self):
++-        clone = self.copy()
++-        clone.negated = not self.negated
++-        return clone
++-
++-    def as_sql(self, compiler, connection, template=None, **extra_context):
++-        from django.core.exceptions import EmptyResultSet
++-        try:
++-            query = self.query.exists(using=connection.alias)
++-        except EmptyResultSet:
++-            # Return a SQL expression that always evaluates to false or true if negated
++-            if self.negated:
++-                return "1=1", []
++-            return "1=0", []
++-        sql, params = super(Exists, self).as_sql(
++-            compiler,
++-            connection,
++-            template=template,
++-            query=query,
++-            **extra_context,
++-        )
++-        if self.negated:
++-            sql = 'NOT {}'.format(sql)
++-        return sql, params
+++class Exists(Subquery):
+++    template = 'EXISTS(%(subquery)s)'
+++    output_field = fields.BooleanField()
+++
+++    def __init__(self, queryset, negated=False, **kwargs):
+++        self.negated = negated
+++        super().__init__(queryset, **kwargs)
+++
+++    def __invert__(self):
+++        clone = self.copy()
+++        clone.negated = not self.negated
+++        return clone
+++
+++    def as_sql(self, compiler, connection, template=None, **extra_context):
+++        from django.core.exceptions import EmptyResultSet
+++        try:
+++            query = self.query.exists(using=connection.alias)
+++        except EmptyResultSet:
+++            # Return a SQL expression that always evaluates to false or true if negated
+++            if self.negated:
+++                return "1=1", []
+++            return "1=0", []
+++        # Get compiler with elide_empty=False to avoid removing WHERE block
+++        subquery_compiler = query.get_compiler(using=connection.alias, elide_empty=False)
+++        sql, params = super(Exists, self).as_sql(
+++            subquery_compiler,
+++            connection,
+++            template=template,
+++            query=query,
+++            **extra_context,
+++        )
+++        if self.negated:
+++            sql = 'NOT {}'.format(sql)
+++        return sql, params
+diff --git a/exists_as_sql_fix3.patch b/exists_as_sql_fix3.patch
+new file mode 100644
+index 0000000000..d472c13492
+--- /dev/null
++++ b/exists_as_sql_fix3.patch
+@@ -0,0 +1,54 @@
++--- a/django/db/models/expressions.py
+++++ b/django/db/models/expressions.py
++@@ -1199,16 +1199,34 @@
++-class Exists(Subquery):
++-    def as_sql(self, compiler, connection, template=None, **extra_context):
++-        from django.core.exceptions import EmptyResultSet
++-        try:
++-            query = self.query.exists(using=connection.alias)
++-        except EmptyResultSet:
++-            if self.negated:
++-                return "1=1", []
++-            return "1=0", []
++-        sql, params = super(Exists, self).as_sql(
++-            compiler,
++-            connection,
++-            template=template,
++-            query=query,
++-            **extra_context,
++-        )
++-        if self.negated:
++-            sql = 'NOT {}'.format(sql)
++-        return sql, params
+++class Exists(Subquery):
+++    template = 'EXISTS(%(subquery)s)'
+++    output_field = fields.BooleanField()
+++
+++    def __init__(self, queryset, negated=False, **kwargs):
+++        self.negated = negated
+++        super().__init__(queryset, **kwargs)
+++
+++    def __invert__(self):
+++        clone = self.copy()
+++        clone.negated = not self.negated
+++        return clone
+++
+++    def as_sql(self, compiler, connection, template=None, **extra_context):
+++        from django.core.exceptions import EmptyResultSet
+++        try:
+++            query = self.query.exists(using=connection.alias)
+++        except EmptyResultSet:
+++            if self.negated:
+++                return "1=1", []
+++            return "1=0", []
+++        subquery_compiler = query.get_compiler(using=connection.alias, elide_empty=False)
+++        sql, params = super(Exists, self).as_sql(
+++            subquery_compiler,
+++            connection,
+++            template=template,
+++            query=query,
+++            **extra_context,
+++        )
+++        if self.negated:
+++            sql = 'NOT {}'.format(sql)
+++        return sql, params
+diff --git a/temp_exists.py b/temp_exists.py
+new file mode 100644
+index 0000000000..f5979b3acd
+--- /dev/null
++++ b/temp_exists.py
+@@ -0,0 +1,21 @@
++            return [Ref(alias, self)]
++        return self.query.get_group_by_cols()
++
++
++class Exists(Subquery):
++    template = 'EXISTS(%(subquery)s)'
++    output_field = fields.BooleanField()
++
++    def __init__(self, queryset, negated=False, **kwargs):
++        self.negated = negated
++        super().__init__(queryset, **kwargs)
++
++    def __invert__(self):
++        clone = self.copy()
++        clone.negated = not self.negated
++        return clone
++
++    def as_sql(self, compiler, connection, template=None, **extra_context):
++        query = self.query.exists(using=connection.alias)
++        sql, params = super().as_sql(
++            compiler,
