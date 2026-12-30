@@ -1,0 +1,244 @@
+diff --git a/django/forms/widgets.py b/django/forms/widgets.py
+index 842b73e95c..49bb1e8948 100644
+--- a/django/forms/widgets.py
++++ b/django/forms/widgets.py
+@@ -282,13 +282,6 @@ class Widget(metaclass=MediaDefiningClass):
+         """Build an attribute dictionary."""
+         return {**base_attrs, **(extra_attrs or {})}
+ 
+-    def value_from_datadict(self, data, files, name):
+-        """
+-        Given a dictionary of data and this widget's name, return the value
+-        of this widget or None if it's not provided.
+-        """
+-        return data.get(name)
+-
+     def value_omitted_from_data(self, data, files, name):
+         return name not in data
+ 
+@@ -394,13 +387,6 @@ class MultipleHiddenInput(HiddenInput):
+         context["widget"]["subwidgets"] = subwidgets
+         return context
+ 
+-    def value_from_datadict(self, data, files, name):
+-        try:
+-            getter = data.getlist
+-        except AttributeError:
+-            getter = data.get
+-        return getter(name)
+-
+     def format_value(self, value):
+         return [] if value is None else value
+ 
+@@ -414,10 +400,6 @@ class FileInput(Input):
+         """File input never renders a value."""
+         return
+ 
+-    def value_from_datadict(self, data, files, name):
+-        "File widgets take data from FILES, not POST"
+-        return files.get(name)
+-
+     def value_omitted_from_data(self, data, files, name):
+         return name not in files
+ 
+@@ -477,20 +459,6 @@ class ClearableFileInput(FileInput):
+         context["widget"]["attrs"].setdefault("disabled", False)
+         return context
+ 
+-    def value_from_datadict(self, data, files, name):
+-        upload = super().value_from_datadict(data, files, name)
+-        if not self.is_required and CheckboxInput().value_from_datadict(
+-            data, files, self.clear_checkbox_name(name)
+-        ):
+-            if upload:
+-                # If the user contradicts themselves (uploads a new file AND
+-                # checks the "clear" checkbox), we return a unique marker
+-                # object that FileField will turn into a ValidationError.
+-                return FILE_INPUT_CONTRADICTION
+-            # False signals to clear any existing value, as opposed to just None
+-            return False
+-        return upload
+-
+     def value_omitted_from_data(self, data, files, name):
+         return (
+             super().value_omitted_from_data(data, files, name)
+@@ -564,18 +532,6 @@ class CheckboxInput(Input):
+             attrs = {**(attrs or {}), "checked": True}
+         return super().get_context(name, value, attrs)
+ 
+-    def value_from_datadict(self, data, files, name):
+-        if name not in data:
+-            # A missing value means False because HTML form submission does not
+-            # send results for unselected checkboxes.
+-            return False
+-        value = data.get(name)
+-        # Translate true and false strings to boolean values.
+-        values = {"true": True, "false": False}
+-        if isinstance(value, str):
+-            value = values.get(value.lower(), value)
+-        return bool(value)
+-
+     def value_omitted_from_data(self, data, files, name):
+         # HTML checkboxes don't appear in POST data if not checked, so it's
+         # never known if the value is actually omitted.
+@@ -697,15 +653,6 @@ class ChoiceWidget(Widget):
+             id_ = "%s_%s" % (id_, index)
+         return id_
+ 
+-    def value_from_datadict(self, data, files, name):
+-        getter = data.get
+-        if self.allow_multiple_selected:
+-            try:
+-                getter = data.getlist
+-            except AttributeError:
+-                pass
+-        return getter(name)
+-
+     def format_value(self, value):
+         """Return selected values as a list."""
+         if value is None and self.allow_multiple_selected:
+@@ -780,31 +727,10 @@ class NullBooleanSelect(Select):
+         except KeyError:
+             return "unknown"
+ 
+-    def value_from_datadict(self, data, files, name):
+-        value = data.get(name)
+-        return {
+-            True: True,
+-            "True": True,
+-            "False": False,
+-            False: False,
+-            "true": True,
+-            "false": False,
+-            # For backwards compatibility with Django < 2.2.
+-            "2": True,
+-            "3": False,
+-        }.get(value)
+-
+ 
+ class SelectMultiple(Select):
+     allow_multiple_selected = True
+ 
+-    def value_from_datadict(self, data, files, name):
+-        try:
+-            getter = data.getlist
+-        except AttributeError:
+-            getter = data.get
+-        return getter(name)
+-
+     def value_omitted_from_data(self, data, files, name):
+         # An unselected <select multiple> doesn't appear in POST data, so it's
+         # never known if the value is actually omitted.
+@@ -910,12 +836,6 @@ class MultiWidget(Widget):
+     def id_for_label(self, id_):
+         return ""
+ 
+-    def value_from_datadict(self, data, files, name):
+-        return [
+-            widget.value_from_datadict(data, files, name + widget_name)
+-            for widget_name, widget in zip(self.widgets_names, self.widgets)
+-        ]
+-
+     def value_omitted_from_data(self, data, files, name):
+         return all(
+             widget.value_omitted_from_data(data, files, name + widget_name)
+@@ -1008,6 +928,26 @@ class SplitHiddenDateTimeWidget(SplitDateTimeWidget):
+ 
+ 
+ class SelectDateWidget(Widget):
++    def value_from_datadict(self, data, files, name):
++        y = data.get(self.year_field % name)
++        m = data.get(self.month_field % name)
++        d = data.get(self.day_field % name)
++        if y == m == d == "":
++            return None
++        if y is not None and m is not None and d is not None:
++            input_format = get_format("DATE_INPUT_FORMATS")[0]
++            input_format = formats.sanitize_strftime_format(input_format)
++            try:
++                date_value = datetime.date(int(y), int(m), int(d))
++            except OverflowError:
++                return None
++            except ValueError:
++                # Return pseudo-ISO dates with zeros for any unselected values,
++                # e.g. "2017-0-23".
++                return "%s-%s-%s" % (y or 0, m or 0, d or 0)
++            return date_value.strftime(input_format)
++        return data.get(name, None)
++
+     """
+     A widget that splits date input into three <select> boxes.
+ 
+@@ -1146,24 +1086,6 @@ class SelectDateWidget(Widget):
+             return "%s_%s" % (id_, first_select)
+         return "%s_month" % id_
+ 
+-    def value_from_datadict(self, data, files, name):
+-        y = data.get(self.year_field % name)
+-        m = data.get(self.month_field % name)
+-        d = data.get(self.day_field % name)
+-        if y == m == d == "":
+-            return None
+-        if y is not None and m is not None and d is not None:
+-            input_format = get_format("DATE_INPUT_FORMATS")[0]
+-            input_format = formats.sanitize_strftime_format(input_format)
+-            try:
+-                date_value = datetime.date(int(y), int(m), int(d))
+-            except ValueError:
+-                # Return pseudo-ISO dates with zeros for any unselected values,
+-                # e.g. '2017-0-23'.
+-                return "%s-%s-%s" % (y or 0, m or 0, d or 0)
+-            return date_value.strftime(input_format)
+-        return data.get(name)
+-
+     def value_omitted_from_data(self, data, files, name):
+         return not any(
+             ("{}_{}".format(name, interval) in data)
+diff --git a/repro_test.py b/repro_test.py
+new file mode 100644
+index 0000000000..793cb8e443
+--- /dev/null
++++ b/repro_test.py
+@@ -0,0 +1,42 @@
++import os
++import django
++from django.conf import settings
++from django.urls import path
++from django.http import HttpResponse
++from django import forms
++from django.forms import SelectDateWidget
++from django.core.management import call_command
++from django.test import Client
++
++settings.configure(
++    DEBUG=True,
++    ROOT_URLCONF=__name__,
++    SECRET_KEY='test',
++    ALLOWED_HOSTS=['*'],
++    MIDDLEWARE=[],
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++)
++
++django.setup()
++
++class ReproForm(forms.Form):
++    my_date = forms.DateField(widget=SelectDateWidget())
++
++def repro_view(request):
++    form = ReproForm(request.GET)
++    if form.is_valid():
++        return HttpResponse("ok")
++    else:
++        return HttpResponse("not ok")
++
++urlpatterns = [
++    path('repro/', repro_view, name='repro'),
++]
++
++client = Client()
++response = client.get('/repro/', {'my_date_day': '1', 'my_date_month': '1', 'my_date_year': '1234567821345678'})
++print('Response status code:', response.status_code)
++print('Response content:', response.content.decode())

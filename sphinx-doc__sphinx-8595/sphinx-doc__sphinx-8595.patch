@@ -1,0 +1,65 @@
+diff --git a/django/urls/base.py b/django/urls/base.py
+index 0e1c3d909c..84481018fa 100644
+--- a/django/urls/base.py
++++ b/django/urls/base.py
+@@ -158,6 +158,29 @@ def is_valid_path(path, urlconf=None):
+ 
+ 
+ def translate_url(url, lang_code):
++    parsed = urlsplit(url)
++    try:
++        match = resolve(parsed.path)
++    except Resolver404:
++        pass
++    else:
++        to_be_reversed = "%s:%s" % (match.namespace, match.url_name) if match.namespace else match.url_name
++        with override(lang_code):
++            try:
++                # Ensure all named groups are present in kwargs
++                if hasattr(match, "kwargs") and hasattr(match, "route"):
++                    import re
++                    pattern = re.compile(match.route)
++                    group_names = pattern.groupindex.keys()
++                    for name in group_names:
++                        if name not in match.kwargs:
++                            match.kwargs[name] = ""
++                url = reverse(to_be_reversed, args=match.args, kwargs=match.kwargs)
++            except NoReverseMatch:
++                pass
++            else:
++                url = urlunsplit((parsed.scheme, parsed.netloc, url, parsed.query, parsed.fragment))
++    return url
+     """
+     Given a URL (absolute or relative), try to get its translated version in
+     the `lang_code` language (either by i18n_patterns or by translated regex).
+diff --git a/temp_settings/sampleproject/settings.py b/temp_settings/sampleproject/settings.py
+new file mode 100644
+index 0000000000..1d5a5c6afa
+--- /dev/null
++++ b/temp_settings/sampleproject/settings.py
+@@ -0,0 +1,4 @@
++SECRET_KEY = 'dummysecretkey'
++INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.auth']
++DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
++ROOT_URLCONF = 'django.urls'
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/i18n/sampleproject/sampleproject/settings.py b/tests/i18n/sampleproject/sampleproject/settings.py
+index e69de29bb2..08afe9646e 100644
+--- a/tests/i18n/sampleproject/sampleproject/settings.py
++++ b/tests/i18n/sampleproject/sampleproject/settings.py
+@@ -0,0 +1,4 @@
++SECRET_KEY = 'dummysecretkey'
++INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.auth']
++DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
++ROOT_URLCONF = 'sampleproject.urls'
+diff --git a/tests/i18n/sampleproject/sampleproject/urls.py b/tests/i18n/sampleproject/sampleproject/urls.py
+new file mode 100644
+index 0000000000..e39cb2c054
+--- /dev/null
++++ b/tests/i18n/sampleproject/sampleproject/urls.py
+@@ -0,0 +1,3 @@
++from django.urls import path
++
++urlpatterns = []

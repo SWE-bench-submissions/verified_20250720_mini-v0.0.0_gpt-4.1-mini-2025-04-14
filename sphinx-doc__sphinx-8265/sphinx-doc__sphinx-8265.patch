@@ -1,0 +1,65 @@
+diff --git a/error.log b/error.log
+new file mode 100644
+index 0000000000..2d0d4b45b2
+--- /dev/null
++++ b/error.log
+@@ -0,0 +1 @@
++python3: can't open file '/testbed/test_stackplot.py': [Errno 2] No such file or directory
+diff --git a/lib/matplotlib/stackplot.py b/lib/matplotlib/stackplot.py
+index c580043eeb..5af1cefd6e 100644
+--- a/lib/matplotlib/stackplot.py
++++ b/lib/matplotlib/stackplot.py
+@@ -14,6 +14,35 @@ __all__ = ['stackplot']
+ 
+ 
+ def stackplot(axes, x, *args,
++from matplotlib import rcParams
++
++from matplotlib.colors import to_rgba
++
++from cycler import cycler
++
++
++def _resolve_color_cycle(colors):
++
++    prop_cycle = rcParams["axes.prop_cycle"]
++
++    default_colors = [d["color"] for d in prop_cycle]
++
++    resolved_colors = []
++
++    for c in colors:
++
++        if isinstance(c, str) and c.startswith("C") and c[1:].isdigit():
++
++            idx = int(c[1:])
++
++            resolved_colors.append(default_colors[idx % len(default_colors)])
++
++        else:
++
++            resolved_colors.append(c)
++
++    return resolved_colors
++
+               labels=(), colors=None, baseline='zero',
+               **kwargs):
+     """
+@@ -70,6 +99,8 @@ def stackplot(axes, x, *args,
+ 
+     labels = iter(labels)
+     if colors is not None:
++        colors = _resolve_color_cycle(colors)
++
+         axes.set_prop_cycle(color=colors)
+ 
+     # Assume data passed has not been 'stacked', so stack it here.
+diff --git a/test_color_cycle.py b/test_color_cycle.py
+new file mode 100644
+index 0000000000..97933badff
+--- /dev/null
++++ b/test_color_cycle.py
+@@ -0,0 +1,3 @@
++import matplotlib.pyplot as plt
++fig, ax = plt.subplots()
++print(list(ax._get_lines.prop_cycler))

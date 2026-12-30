@@ -1,0 +1,379 @@
+diff --git a/lib/matplotlib/axis.py b/lib/matplotlib/axis.py
+index 2bb9e41586..aadae8048a 100644
+--- a/lib/matplotlib/axis.py
++++ b/lib/matplotlib/axis.py
+@@ -676,355 +676,6 @@ class _LazyTickList(object):
+                 return instance.minorTicks
+ 
+ 
+-class Axis(martist.Artist):
+-    """
+-    Base class for `.XAxis` and `.YAxis`.
+-
+-    Attributes
+-    ----------
+-    isDefault_label : bool
+-
+-    axes : `matplotlib.axes.Axes`
+-        The `~.axes.Axes` to which the Axis belongs.
+-    major : `matplotlib.axis.Ticker`
+-        Determines the major tick positions and their label format.
+-    minor : `matplotlib.axis.Ticker`
+-        Determines the minor tick positions and their label format.
+-    callbacks : `matplotlib.cbook.CallbackRegistry`
+-
+-    label : `.Text`
+-        The axis label.
+-    labelpad : float
+-        The distance between the axis label and the tick labels.
+-        Defaults to :rc:`axes.labelpad` = 4.
+-    offsetText : `.Text`
+-        A `.Text` object containing the data offset of the ticks (if any).
+-    pickradius : float
+-        The acceptance radius for containment tests. See also `.Axis.contains`.
+-    majorTicks : list of `.Tick`
+-        The major ticks.
+-    minorTicks : list of `.Tick`
+-        The minor ticks.
+-    """
+-    OFFSETTEXTPAD = 3
+-
+-    def __str__(self):
+-        return self.__class__.__name__ \
+-            + "(%f,%f)" % tuple(self.axes.transAxes.transform_point((0, 0)))
+-
+-    def __init__(self, axes, pickradius=15):
+-        """
+-        Parameters
+-        ----------
+-        axes : `matplotlib.axes.Axes`
+-            The `~.axes.Axes` to which the created Axis belongs.
+-        pickradius : float
+-            The acceptance radius for containment tests. See also
+-            `.Axis.contains`.
+-        """
+-        martist.Artist.__init__(self)
+-        self._remove_overlapping_locs = True
+-
+-        self.set_figure(axes.figure)
+-
+-        self.isDefault_label = True
+-
+-        self.axes = axes
+-        self.major = Ticker()
+-        self.minor = Ticker()
+-        self.callbacks = cbook.CallbackRegistry()
+-
+-        self._autolabelpos = True
+-        self._smart_bounds = False
+-
+-        self.label = self._get_label()
+-        self.labelpad = rcParams['axes.labelpad']
+-        self.offsetText = self._get_offset_text()
+-
+-        self.pickradius = pickradius
+-
+-        # Initialize here for testing; later add API
+-        self._major_tick_kw = dict()
+-        self._minor_tick_kw = dict()
+-
+-        self.cla()
+-        self._set_scale('linear')
+-
+-    # During initialization, Axis objects often create ticks that are later
+-    # unused; this turns out to be a very slow step.  Instead, use a custom
+-    # descriptor to make the tick lists lazy and instantiate them as needed.
+-    majorTicks = _LazyTickList(major=True)
+-    minorTicks = _LazyTickList(major=False)
+-
+-    def get_remove_overlapping_locs(self):
+-        return self._remove_overlapping_locs
+-
+-    def set_remove_overlapping_locs(self, val):
+-        self._remove_overlapping_locs = bool(val)
+-
+-    remove_overlapping_locs = property(
+-        get_remove_overlapping_locs, set_remove_overlapping_locs,
+-        doc=('If minor ticker locations that overlap with major '
+-             'ticker locations should be trimmed.'))
+-
+-    def set_label_coords(self, x, y, transform=None):
+-        """
+-        Set the coordinates of the label.
+-
+-        By default, the x coordinate of the y label is determined by the tick
+-        label bounding boxes, but this can lead to poor alignment of multiple
+-        ylabels if there are multiple axes.  Ditto for the y coordinate of
+-        the x label.
+-
+-        You can also specify the coordinate system of the label with
+-        the transform.  If None, the default coordinate system will be
+-        the axes coordinate system (0,0) is (left,bottom), (0.5, 0.5)
+-        is middle, etc
+-        """
+-        self._autolabelpos = False
+-        if transform is None:
+-            transform = self.axes.transAxes
+-
+-        self.label.set_transform(transform)
+-        self.label.set_position((x, y))
+-        self.stale = True
+-
+-    def get_transform(self):
+-        return self._scale.get_transform()
+-
+-    def get_scale(self):
+-        return self._scale.name
+-
+-    def _set_scale(self, value, **kwargs):
+-        self._scale = mscale.scale_factory(value, self, **kwargs)
+-        self._scale.set_default_locators_and_formatters(self)
+-
+-        self.isDefault_majloc = True
+-        self.isDefault_minloc = True
+-        self.isDefault_majfmt = True
+-        self.isDefault_minfmt = True
+-
+-    def limit_range_for_scale(self, vmin, vmax):
+-        return self._scale.limit_range_for_scale(vmin, vmax, self.get_minpos())
+-
+-    def get_children(self):
+-        children = [self.label, self.offsetText]
+-        majorticks = self.get_major_ticks()
+-        minorticks = self.get_minor_ticks()
+-
+-        children.extend(majorticks)
+-        children.extend(minorticks)
+-        return children
+-
+-    def cla(self):
+-        'clear the current axis'
+-
+-        self.label.set_text('')  # self.set_label_text would change isDefault_
+-
+-        self._set_scale('linear')
+-
+-        # Clear the callback registry for this axis, or it may "leak"
+-        self.callbacks = cbook.CallbackRegistry()
+-
+-        # whether the grids are on
+-        self._gridOnMajor = (rcParams['axes.grid'] and
+-                             rcParams['axes.grid.which'] in ('both', 'major'))
+-        self._gridOnMinor = (rcParams['axes.grid'] and
+-                             rcParams['axes.grid.which'] in ('both', 'minor'))
+-
+-        self.reset_ticks()
+-
+-        self.converter = None
+-        self.units = None
+-        self.set_units(None)
+-        self.stale = True
+-
+-    def reset_ticks(self):
+-        """
+-        Re-initialize the major and minor Tick lists.
+-
+-        Each list starts with a single fresh Tick.
+-        """
+-        # Restore the lazy tick lists.
+-        try:
+-            del self.majorTicks
+-        except AttributeError:
+-            pass
+-        try:
+-            del self.minorTicks
+-        except AttributeError:
+-            pass
+-        try:
+-            self.set_clip_path(self.axes.patch)
+-        except AttributeError:
+-            pass
+-
+-    def set_tick_params(self, which='major', reset=False, **kw):
+-        """
+-        Set appearance parameters for ticks, ticklabels, and gridlines.
+-
+-        For documentation of keyword arguments, see
+-        :meth:`matplotlib.axes.Axes.tick_params`.
+-        """
+-        dicts = []
+-        if which == 'major' or which == 'both':
+-            dicts.append(self._major_tick_kw)
+-        if which == 'minor' or which == 'both':
+-            dicts.append(self._minor_tick_kw)
+-        kwtrans = self._translate_tick_kw(kw)
+-
+-        # this stashes the parameter changes so any new ticks will
+-        # automatically get them
+-        for d in dicts:
+-            if reset:
+-                d.clear()
+-            d.update(kwtrans)
+-
+-        if reset:
+-            self.reset_ticks()
+-        else:
+-            # apply the new kwargs to the existing ticks
+-            if which == 'major' or which == 'both':
+-                for tick in self.majorTicks:
+-                    tick._apply_params(**kwtrans)
+-            if which == 'minor' or which == 'both':
+-                for tick in self.minorTicks:
+-                    tick._apply_params(**kwtrans)
+-            # special-case label color to also apply to the offset
+-            # text
+-            if 'labelcolor' in kwtrans:
+-                self.offsetText.set_color(kwtrans['labelcolor'])
+-
+-        self.stale = True
+-
+-    @staticmethod
+-    def _translate_tick_kw(kw):
+-        # The following lists may be moved to a more accessible location.
+-        kwkeys = ['size', 'width', 'color', 'tickdir', 'pad',
+-                  'labelsize', 'labelcolor', 'zorder', 'gridOn',
+-                  'tick1On', 'tick2On', 'label1On', 'label2On',
+-                  'length', 'direction', 'left', 'bottom', 'right', 'top',
+-                  'labelleft', 'labelbottom', 'labelright', 'labeltop',
+-                  'labelrotation'] + _gridline_param_names
+-        kwtrans = {}
+-        if 'length' in kw:
+-            kwtrans['size'] = kw.pop('length')
+-        if 'direction' in kw:
+-            kwtrans['tickdir'] = kw.pop('direction')
+-        if 'rotation' in kw:
+-            kwtrans['labelrotation'] = kw.pop('rotation')
+-        if 'left' in kw:
+-            kwtrans['tick1On'] = kw.pop('left')
+-        if 'bottom' in kw:
+-            kwtrans['tick1On'] = kw.pop('bottom')
+-        if 'right' in kw:
+-            kwtrans['tick2On'] = kw.pop('right')
+-        if 'top' in kw:
+-            kwtrans['tick2On'] = kw.pop('top')
+-        if 'labelleft' in kw:
+-            kwtrans['label1On'] = kw.pop('labelleft')
+-        if 'labelbottom' in kw:
+-            kwtrans['label1On'] = kw.pop('labelbottom')
+-        if 'labelright' in kw:
+-            kwtrans['label2On'] = kw.pop('labelright')
+-        if 'labeltop' in kw:
+-            kwtrans['label2On'] = kw.pop('labeltop')
+-        if 'colors' in kw:
+-            c = kw.pop('colors')
+-            kwtrans['color'] = c
+-            kwtrans['labelcolor'] = c
+-        # Maybe move the checking up to the caller of this method.
+-        for key in kw:
+-            if key not in kwkeys:
+-                raise ValueError(
+-                    "keyword %s is not recognized; valid keywords are %s"
+-                    % (key, kwkeys))
+-            kwtrans.update(kw)
+-        return kwtrans
+-
+-    def set_clip_path(self, clippath, transform=None):
+-        martist.Artist.set_clip_path(self, clippath, transform)
+-        for child in self.majorTicks + self.minorTicks:
+-            child.set_clip_path(clippath, transform)
+-        self.stale = True
+-
+-    def get_view_interval(self):
+-        """Return the Interval instance for this axis view limits."""
+-        raise NotImplementedError('Derived must override')
+-
+-    def set_view_interval(self, vmin, vmax, ignore=False):
+-        """
+-        Set the axis view limits.  This method is for internal use; Matplotlib
+-        users should typically use e.g. `~Axes.set_xlim` and `~Axes.set_ylim`.
+-
+-        If *ignore* is False (the default), this method will never reduce the
+-        preexisting view limits, only expand them if *vmin* or *vmax* are not
+-        within them.  Moreover, the order of *vmin* and *vmax* does not matter;
+-        the orientation of the axis will not change.
+-
+-        If *ignore* is True, the view limits will be set exactly to ``(vmin,
+-        vmax)`` in that order.
+-        """
+-        raise NotImplementedError('Derived must override')
+-
+-    def get_data_interval(self):
+-        """Return the Interval instance for this axis data limits."""
+-        raise NotImplementedError('Derived must override')
+-
+-    def set_data_interval(self, vmin, vmax, ignore=False):
+-        """
+-        Set the axis data limits.  This method is for internal use.
+-
+-        If *ignore* is False (the default), this method will never reduce the
+-        preexisting data limits, only expand them if *vmin* or *vmax* are not
+-        within them.  Moreover, the order of *vmin* and *vmax* does not matter;
+-        the orientation of the axis will not change.
+-
+-        If *ignore* is True, the data limits will be set exactly to ``(vmin,
+-        vmax)`` in that order.
+-        """
+-        raise NotImplementedError('Derived must override')
+-
+-    def get_inverted(self):
+-        """
+-        Return whether the axis is oriented in the "inverse" direction.
+-
+-        The "normal" direction is increasing to the right for the x-axis and to
+-        the top for the y-axis; the "inverse" direction is increasing to the
+-        left for the x-axis and to the bottom for the y-axis.
+-        """
+-        low, high = self.get_view_interval()
+-        return high < low
+-
+-    def set_inverted(self, inverted):
+-        """
+-        Set whether the axis is oriented in the "inverse" direction.
+-
+-        The "normal" direction is increasing to the right for the x-axis and to
+-        the top for the y-axis; the "inverse" direction is increasing to the
+-        left for the x-axis and to the bottom for the y-axis.
+-        """
+-        a, b = self.get_view_interval()
+-        if inverted:
+-            self.set_view_interval(max(a, b), min(a, b), ignore=True)
+-        else:
+-            self.set_view_interval(min(a, b), max(a, b), ignore=True)
+-
+-    def set_default_intervals(self):
+-        """
+-        Set the default limits for the axis data and view interval if they
+-        have not been not mutated yet.
+-        """
+-        # this is mainly in support of custom object plotting.  For
+-        # example, if someone passes in a datetime object, we do not
+-        # know automagically how to set the default min/max of the
+-        # data and view limits.  The unit conversion AxisInfo
+-        # interface provides a hook for custom types to register
+-        # default limits through the AxisInfo.default_limits
+-        # attribute, and the derived code below will check for that
+-        # and use it if is available (else just use 0..1)
+-
+-    def _set_artist_props(self, a):
+         if a is None:
+             return
+         a.set_figure(self.figure)
+diff --git a/test_invert_log_axis.py b/test_invert_log_axis.py
+new file mode 100644
+index 0000000000..4cc1bb6a36
+--- /dev/null
++++ b/test_invert_log_axis.py
+@@ -0,0 +1,13 @@
++import numpy as np
++import matplotlib.pyplot as plt
++
++y = np.linspace(1000e2, 1, 100)
++x = np.exp(-np.linspace(0, 1, y.size))
++
++for yscale in ('linear', 'log'):
++    fig, ax = plt.subplots()
++    ax.plot(x, y)
++    ax.set_yscale(yscale)
++    ax.set_ylim(y.max(), y.min())
++    ax.set_title(f"yscale={yscale}")
++plt.show()

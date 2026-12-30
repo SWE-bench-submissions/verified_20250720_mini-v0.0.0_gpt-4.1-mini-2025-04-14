@@ -1,0 +1,1746 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 54f3258eac..bc219e7e3b 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -1002,53 +1002,47 @@ class Query(BaseExpression):
+         else:
+             alias = None
+         return alias
+-
+-    def count_active_tables(self):
+-        """
+-        Return the number of tables in this query with a non-zero reference
+-        count. After execution, the reference counts are zeroed, so tables
+-        added in compiler will not be seen by this method.
+-        """
+-        return len([1 for count in self.alias_refcount.values() if count])
+-
+-    def join(self, join, reuse=None):
+-        """
+-        Return an alias for the 'join', either reusing an existing alias for
+-        that join or creating a new one. 'join' is either a base_table_class or
+-        join_class.
+-
+-        The 'reuse' parameter can be either None which means all joins are
+-        reusable, or it can be a set containing the aliases that can be reused.
+-
+-        A join is always created as LOUTER if the lhs alias is LOUTER to make
+-        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
+-        joins are created as LOUTER if the join is nullable.
+-        """
+-        reuse_aliases = [
+-            a
+-            for a, j in self.alias_map.items()
+-            if (reuse is None or a in reuse) and j.equals(join)
+-        ]
+-        if reuse_aliases:
+-            if join.table_alias in reuse_aliases:
+-                reuse_alias = join.table_alias
+-            else:
+-                # Reuse the most recent alias of the joined table
+-                # (a many-to-many relation may be joined multiple times).
+-                reuse_alias = reuse_aliases[-1]
+-            self.ref_alias(reuse_alias)
+-            return reuse_alias
+-
+-        # No reuse is possible, so we need a new alias.
+-        alias, _ = self.table_alias(
+-            join.table_name, create=True, filtered_relation=join.filtered_relation
+-        )
+-        if join.join_type:
+-            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
+-                join_type = LOUTER
+-            else:
+-                join_type = INNER
+-            join.join_type = join_type
++                """
++            
++            The 'reuse' parameter can be either None which means all joins are
++            reusable, or it can be a set containing the aliases that can be reused.
++            
++            A join is always created as LOUTER if the lhs alias is LOUTER to make
++            sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++            joins are created as LOUTER if the join is nullable.
++            """
++            reuse_aliases = [
++            reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++                    reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++                    reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++                    reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation.__eq__(join.filtered_relation)]
++                    reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++                    reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++                    reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++                        a
++                        for a, j in self.alias_map.items()
++                        if (reuse is None or a in reuse) and j.equals(join)
++                    ]
++                    if reuse_aliases:
++                        if join.table_alias in reuse_aliases:
++                            reuse_alias = join.table_alias
++                        else:
++                            # Reuse the most recent alias of the joined table
++                            # (a many-to-many relation may be joined multiple times).
++                            reuse_alias = reuse_aliases[-1]
++                        self.ref_alias(reuse_alias)
++                        return reuse_alias
++            
++                    # No reuse is possible, so we need a new alias.
++                    alias, _ = self.table_alias(
++                        join.table_name, create=True, filtered_relation=join.filtered_relation
++                )
++                if join.join_type:
++                    if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                        join_type = LOUTER
++                    else:
++                        join_type = INNER
++                    join.join_type = join_type
+         join.table_alias = alias
+         self.alias_map[alias] = join
+         return alias
+@@ -2662,3 +2656,1526 @@ class JoinPromoter:
+         query.promote_joins(to_promote)
+         query.demote_joins(to_demote)
+         return to_demote
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
++    def join(self, join, reuse=None):
++        """
++        Return an alias for the 'join', either reusing an existing alias for
++        that join or creating a new one. 'join' is either a base_table_class or
++        join_class.
++
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        # Filter reuse_aliases to only those with the same filtered_relation condition
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
++            self.ref_alias(reuse_alias)
++            return reuse_alias
++
++        # No reuse is possible, so we need a new alias.
++        alias, _ = self.table_alias(
++            join.table_name, create=True, filtered_relation=join.filtered_relation
++        )
++        if join.join_type:
++            if self.alias_map[join.parent_alias].join_type == LOUTER or join.nullable:
++                join_type = LOUTER
++            else:
++                join_type = INNER
++            join.join_type = join_type
++        join.table_alias = alias
++        self.alias_map[alias] = join
++        return alias
+diff --git a/join_method_original.py b/join_method_original.py
+new file mode 100644
+index 0000000000..1162af05f5
+--- /dev/null
++++ b/join_method_original.py
+@@ -0,0 +1,41 @@
++
++    def count_active_tables(self):
++        """
++        Return the number of tables in this query with a non-zero reference
++        count. After execution, the reference counts are zeroed, so tables
++        added in compiler will not be seen by this method.
++        """
++        return len([1 for count in self.alias_refcount.values() if count])
++
++    def join(self, join, reuse=None):
++            """
++        Return an alias for the 'join', either reusing an existing alias for
++        that join or creating a new one. 'join' is either a base_table_class or
++        join_class.
++
++        The 'reuse' parameter can be either None which means all joins are
++        reusable, or it can be a set containing the aliases that can be reused.
++
++        A join is always created as LOUTER if the lhs alias is LOUTER to make
++        sure chains like t1 LOUTER t2 INNER t3 aren't generated. All new
++        joins are created as LOUTER if the join is nullable.
++        """
++        reuse_aliases = [
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation.__eq__(join.filtered_relation)]
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++        reuse_aliases = [a for a in reuse_aliases if self.alias_map[a].filtered_relation == join.filtered_relation]
++            a
++            for a, j in self.alias_map.items()
++            if (reuse is None or a in reuse) and j.equals(join)
++        ]
++        if reuse_aliases:
++            if join.table_alias in reuse_aliases:
++                reuse_alias = join.table_alias
++            else:
++                # Reuse the most recent alias of the joined table
++                # (a many-to-many relation may be joined multiple times).
++                reuse_alias = reuse_aliases[-1]
+diff --git a/test_filtered_relation.py b/test_filtered_relation.py
+new file mode 100644
+index 0000000000..70fa1a3846
+--- /dev/null
++++ b/test_filtered_relation.py
+@@ -0,0 +1,67 @@
++import django
++from django.conf import settings
++from django.db import models
++from django.db.models import Q, F, Case, When, FilteredRelation
++
++settings.configure(
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        '__main__',  # This script as an app
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    USE_TZ=True,
++)
++django.setup()
++
++class Nested(models.Model):
++    price = models.IntegerField()
++    zone = models.CharField(max_length=10, null=True)
++    is_all = models.BooleanField(default=False)
++
++    class Meta:
++        app_label = '__main__'
++
++class MyRelation(models.Model):
++    nested = models.ForeignKey(Nested, on_delete=models.CASCADE)
++
++    class Meta:
++        app_label = '__main__'
++
++class MainModel(models.Model):
++    zone = models.CharField(max_length=10)
++    myrelation = models.ForeignKey(MyRelation, on_delete=models.CASCADE)
++
++    class Meta:
++        app_label = '__main__'
++
++qs = MainModel.objects.all().alias(
++    relation_zone=FilteredRelation(
++        "myrelation__nested",
++        condition=Q(myrelation__nested__zone=F("zone"))
++    ),
++    relation_all=FilteredRelation(
++        "myrelation__nested",
++        condition=Q(myrelation__nested__is_all=True)
++    ),
++    price_zone=F("relation_zone__price")
++).annotate(
++    price_final=Case(
++        When(
++            price_zone__isnull=True,
++            then=F("relation_all__price"),
++        ),
++        default=F("price_zone")
++    )
++)
++
++print("Filtered relations in query:")
++for alias, fr in qs.query._filtered_relations.items():
++    print(f"Alias: {alias}, Relation name: {fr.relation_name}, Condition: {fr.condition}")
++print("SQL query:")
++print(str(qs.query))

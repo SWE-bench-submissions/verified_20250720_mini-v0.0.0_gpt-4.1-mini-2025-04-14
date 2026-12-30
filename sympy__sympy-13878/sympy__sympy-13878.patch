@@ -1,0 +1,58 @@
+diff --git a/sympy/physics/hep/gamma_matrices.py b/sympy/physics/hep/gamma_matrices.py
+index 23284e4a92..69a74b1e6c 100644
+--- a/sympy/physics/hep/gamma_matrices.py
++++ b/sympy/physics/hep/gamma_matrices.py
+@@ -416,6 +416,7 @@ def kahane_simplify(expression):
+     """
+ 
+     if isinstance(expression, Mul):
++        print("Early return for Mul or TensAdd or Tensor")
+         return expression
+     if isinstance(expression, TensAdd):
+         return TensAdd(*[kahane_simplify(arg) for arg in expression.args])
+@@ -458,6 +459,7 @@ def kahane_simplify(expression):
+     # them later.
+ 
+     first_dum_pos = min(map(min, dum))
++    print("first_dum_pos =", first_dum_pos)
+ 
+     # for p1, p2, a1, a2 in expression.dum_in_args:
+     #     if p1 != 0 or p2 != 0:
+@@ -693,9 +695,9 @@ def kahane_simplify(expression):
+     resulting_coeff *= 2**(number_of_contractions)
+ 
+     # If `first_dum_pos` is not zero, it means that there are trailing free gamma
+-    # matrices in front of `expression`, so multiply by them:
+-    for i in range(0, first_dum_pos):
++    for i in reversed(range(0, first_dum_pos)):
+         [ri.insert(0, free_pos[i]) for ri in resulting_indices]
++    # matrices in front of `expression`, so multiply by them:
+ 
+     resulting_expr = S.Zero
+     for i in resulting_indices:
+diff --git a/test_kahane_leading_gamma_matrix_bug.py b/test_kahane_leading_gamma_matrix_bug.py
+new file mode 100644
+index 0000000000..d00e3c6d59
+--- /dev/null
++++ b/test_kahane_leading_gamma_matrix_bug.py
+@@ -0,0 +1,20 @@
++from sympy.physics.hep.gamma_matrices import LorentzIndex
++import sympy
++from sympy.physics.hep.gamma_matrices import GammaMatrix as G, kahane_simplify
++from sympy.tensor.tensor import tensor_indices
++
++def test_kahane_leading_gamma_matrix_bug():
++    mu, nu, rho, sigma = tensor_indices("mu, nu, rho, sigma", LorentzIndex)
++    minus_mu = -mu
++
++    t = G(mu)*G(minus_mu)*G(rho)*G(sigma)
++    r = kahane_simplify(t)
++    print(r)
++    assert r.equals(4*G(rho)*G(sigma))
++
++    t = G(rho)*G(sigma)*G(mu)*G(minus_mu)
++    r = kahane_simplify(t)
++    print(r)
++    assert r.equals(4*G(rho)*G(sigma))
++
++test_kahane_leading_gamma_matrix_bug()

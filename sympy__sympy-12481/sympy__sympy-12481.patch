@@ -1,0 +1,216 @@
+diff --git a/django/core/cache/backends/db.py b/django/core/cache/backends/db.py
+index 33c79c5a14..8e895220fb 100644
+--- a/django/core/cache/backends/db.py
++++ b/django/core/cache/backends/db.py
+@@ -129,6 +129,10 @@ class DatabaseCache(BaseDatabaseCache):
+                 exp = datetime.fromtimestamp(timeout)
+             exp = exp.replace(microsecond=0)
+             if num > self._max_entries:
++        cursor.execute(connection.ops.cache_key_culling_sql() % table, [cull_num])
++        row = cursor.fetchone()
++        if row is not None:
++            cursor.execute("DELETE FROM %s WHERE cache_key < %%s" % table, [row[0]])
+                 self._cull(db, cursor, now)
+             pickled = pickle.dumps(value, self.pickle_protocol)
+             # The DB column is expecting a string, so make sure the value is a
+@@ -248,32 +252,18 @@ class DatabaseCache(BaseDatabaseCache):
+                     quote_name(self._table),
+                     quote_name('cache_key'),
+                 ),
+-                [key, connection.ops.adapt_datetimefield_value(now)]
+-            )
+-            return cursor.fetchone() is not None
+-
+     def _cull(self, db, cursor, now):
+         if self._cull_frequency == 0:
+             self.clear()
+         else:
+             connection = connections[db]
+             table = connection.ops.quote_name(self._table)
+-            cursor.execute("DELETE FROM %s WHERE expires < %%s" % table,
+-                           [connection.ops.adapt_datetimefield_value(now)])
++            cursor.execute("DELETE FROM %s WHERE expires < %%s" % table, [connection.ops.adapt_datetimefield_value(now)])
+             cursor.execute("SELECT COUNT(*) FROM %s" % table)
+             num = cursor.fetchone()[0]
+             if num > self._max_entries:
+                 cull_num = num // self._cull_frequency
+-                cursor.execute(
+-                    connection.ops.cache_key_culling_sql() % table,
+-                    [cull_num])
+-                cursor.execute("DELETE FROM %s "
+-                               "WHERE cache_key < %%s" % table,
+-                               [cursor.fetchone()[0]])
+-
+-    def clear(self):
+-        db = router.db_for_write(self.cache_model_class)
+-        connection = connections[db]
+-        table = connection.ops.quote_name(self._table)
+-        with connection.cursor() as cursor:
+-            cursor.execute('DELETE FROM %s' % table)
++                cursor.execute(connection.ops.cache_key_culling_sql() % table, [cull_num])
++                row = cursor.fetchone()
++                if row is not None:
++                    cursor.execute("DELETE FROM %s WHERE cache_key < %%s" % table, [row[0]])
+diff --git a/minimal_setup.py b/minimal_setup.py
+new file mode 100644
+index 0000000000..6ff725b18b
+--- /dev/null
++++ b/minimal_setup.py
+@@ -0,0 +1,8 @@
++import os
++import django
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.temp_settings.test_settings'
++django.setup()
++
++from tests.cache_app.apps import CacheConfig
++print(CacheConfig)
+diff --git a/print_installed_apps.py b/print_installed_apps.py
+new file mode 100644
+index 0000000000..f27fd7fe34
+--- /dev/null
++++ b/print_installed_apps.py
+@@ -0,0 +1,8 @@
++import os
++import django
++from django.conf import settings
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.temp_settings.test_settings'
++django.setup()
++
++print(settings.INSTALLED_APPS)
+diff --git a/run_cache_tests.py b/run_cache_tests.py
+new file mode 100644
+index 0000000000..7687a31392
+--- /dev/null
++++ b/run_cache_tests.py
+@@ -0,0 +1,12 @@
++import os
++import django
++import unittest
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.temp_settings.test_settings'
++django.setup()
++
++loader = unittest.TestLoader()
++suite = loader.discover('tests/cache')
++
++runner = unittest.TextTestRunner()
++result = runner.run(suite)
+diff --git a/run_db_cache_tests.py b/run_db_cache_tests.py
+new file mode 100644
+index 0000000000..0d22d1882a
+--- /dev/null
++++ b/run_db_cache_tests.py
+@@ -0,0 +1,14 @@
++import os
++import django
++import unittest
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.temp_settings.test_settings'
++django.setup()
++
++from tests.cache import tests as cache_tests
++
++suite = unittest.TestSuite()
++suite.addTest(unittest.makeSuite(cache_tests.DBCacheTests))
++
++runner = unittest.TextTestRunner()
++result = runner.run(suite)
+diff --git a/run_specific_cache_test.py b/run_specific_cache_test.py
+new file mode 100644
+index 0000000000..cc9fe5dd13
+--- /dev/null
++++ b/run_specific_cache_test.py
+@@ -0,0 +1,14 @@
++import os
++import django
++import unittest
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.temp_settings.test_settings'
++django.setup()
++
++from tests.cache import tests as cache_tests
++
++suite = unittest.TestSuite()
++suite.addTest(unittest.makeSuite(cache_tests.CacheTests))
++
++runner = unittest.TextTestRunner()
++result = runner.run(suite)
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/cache/apps/__init__.py b/tests/cache/apps/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/cache/apps/apps.py b/tests/cache/apps/apps.py
+new file mode 100644
+index 0000000000..d7af87fa84
+--- /dev/null
++++ b/tests/cache/apps/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class CacheConfig(AppConfig):
++    name = 'cache'
++    label = 'cache'
+diff --git a/tests/cache/cache_apps.py b/tests/cache/cache_apps.py
+new file mode 100644
+index 0000000000..dfb503df11
+--- /dev/null
++++ b/tests/cache/cache_apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class CacheConfig(AppConfig):
++    name = 'tests.cache'
++    label = 'unique_tests_cache_app_12345'
+diff --git a/tests/cache_app/__init__.py b/tests/cache_app/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/cache_app/apps.py b/tests/cache_app/apps.py
+new file mode 100644
+index 0000000000..2350c545ed
+--- /dev/null
++++ b/tests/cache_app/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class CacheConfig(AppConfig):
++    name = 'tests.cache_app'
++    label = 'cache'
+diff --git a/tests/cache_dummy/__init__.py b/tests/cache_dummy/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/cache_dummy/apps.py b/tests/cache_dummy/apps.py
+new file mode 100644
+index 0000000000..beae3b17db
+--- /dev/null
++++ b/tests/cache_dummy/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class CacheDummyConfig(AppConfig):
++    name = 'tests.cache_dummy'
++    label = 'cache_dummy_app'
+diff --git a/tests/temp_settings/test_settings.py b/tests/temp_settings/test_settings.py
+new file mode 100644
+index 0000000000..a393cfbcce
+--- /dev/null
++++ b/tests/temp_settings/test_settings.py
+@@ -0,0 +1,15 @@
++SECRET_KEY = 'testsecretkey'
++INSTALLED_APPS = [
++    'tests.cache_app.apps.CacheConfig',
++    'tests.cache_app.apps.CacheConfig',
++    'django.core.cache',
++    'tests.cache.cache_apps.CacheConfig',
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}

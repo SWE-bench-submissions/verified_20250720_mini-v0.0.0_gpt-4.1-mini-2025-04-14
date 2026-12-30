@@ -1,0 +1,73 @@
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index 917717bb74..2824a18193 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -1933,7 +1933,7 @@ def _intersect(self, other):
+     def _complement(self, other):
+         if isinstance(other, Interval):
+             nums = sorted(m for m in self.args if m.is_number)
+-            if other == S.Reals and nums != []:
++            if isinstance(other, Interval) and other != S.Reals and nums != []:
+                 syms = [m for m in self.args if m.is_Symbol]
+                 # Reals cannot contain elements other than numbers and symbols.
+ 
+@@ -1942,31 +1942,22 @@ def _complement(self, other):
+                 for a, b in zip(nums[:-1], nums[1:]):
+                     intervals.append(Interval(a, b, True, True))  # both open
+                 intervals.append(Interval(nums[-1], S.Infinity, True, True))
+-
+-                if syms != []:
+-                    return Complement(Union(intervals, evaluate=False),
+-                            FiniteSet(*syms), evaluate=False)
+-                else:
+-                    return Union(intervals, evaluate=False)
+-            elif nums == []:
+-                return None
+-
+-        elif isinstance(other, FiniteSet):
+-            unk = []
+-            for i in self:
+-                c = sympify(other.contains(i))
+-                if c is not S.true and c is not S.false:
+-                    unk.append(i)
+-            unk = FiniteSet(*unk)
+-            if unk == self:
+-                return
+-            not_true = []
+-            for i in other:
+-                c = sympify(self.contains(i))
+-                if c is not S.true:
+-                    not_true.append(i)
+-            return Complement(FiniteSet(*not_true), unk)
+-
++        if syms != []:
++            return Complement(FiniteSet(*syms), other, evaluate=False)
++        elif nums == []:
++            return None
++        else:
++            return Union(intervals, evaluate=False)
++unk = FiniteSet(*unk)
++if unk == self:
++    return
++not_true = []
++for i in other:
++    c = sympify(self.contains(i))
++    if c is not S.true:
++    not_true.append(i)
++    return Complement(FiniteSet(*not_true), unk)
++    
+         return Set._complement(self, other)
+ 
+ 
+diff --git a/test_complement.py b/test_complement.py
+new file mode 100644
+index 0000000000..acc238f3d7
+--- /dev/null
++++ b/test_complement.py
+@@ -0,0 +1,6 @@
++from sympy import FiniteSet, Interval, Complement, symbols
++
++x, y = symbols('x y')
++a = FiniteSet(x, y, 2)
++b = Interval(-10, 10)
++print(Complement(a, b))

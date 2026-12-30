@@ -1,0 +1,199 @@
+diff --git a/check_q.py b/check_q.py
+new file mode 100644
+index 0000000000..b75e9d5ab5
+--- /dev/null
++++ b/check_q.py
+@@ -0,0 +1,6 @@
++import django
++from django.db.models import Q
++
++django.setup()
++
++print(dir(Q))
+diff --git a/check_q_methods.py b/check_q_methods.py
+new file mode 100644
+index 0000000000..3b9c13307b
+--- /dev/null
++++ b/check_q_methods.py
+@@ -0,0 +1,7 @@
++import django
++from django.db.models import Q
++
++django.setup()
++
++print([attr for attr in dir(Q) if 'deconstruct' in attr])
++print(Q.__mro__)
+diff --git a/check_q_path.py b/check_q_path.py
+new file mode 100644
+index 0000000000..1040cd074b
+--- /dev/null
++++ b/check_q_path.py
+@@ -0,0 +1,7 @@
++import django
++import inspect
++from django.db.models import Q
++
++django.setup()
++
++print(inspect.getfile(Q))
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index ae0f886107..d3ddaba63e 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -71,6 +71,71 @@ class Q(tree.Node):
+         return obj
+ 
+     def resolve_expression(self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False):
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
+         # We must promote any new joins to left outer joins so that when Q is
+         # used as an expression, rows aren't filtered due to joins.
+         clause, joins = query._add_q(
+@@ -80,21 +145,6 @@ class Q(tree.Node):
+         query.promote_joins(joins)
+         return clause
+ 
+-    def deconstruct(self):
+-        path = '%s.%s' % (self.__class__.__module__, self.__class__.__name__)
+-        if path.startswith('django.db.models.query_utils'):
+-            path = path.replace('django.db.models.query_utils', 'django.db.models')
+-        args, kwargs = (), {}
+-        if len(self.children) == 1 and not isinstance(self.children[0], Q):
+-            child = self.children[0]
+-            kwargs = {child[0]: child[1]}
+-        else:
+-            args = tuple(self.children)
+-            if self.connector != self.default:
+-                kwargs = {'_connector': self.connector}
+-        if self.negated:
+-            kwargs['_negated'] = True
+-        return path, args, kwargs
+ 
+ 
+ class DeferredAttribute:
+@@ -120,7 +170,6 @@ class DeferredAttribute:
+             val = self._check_parent_chain(instance)
+             if val is None:
+                 instance.refresh_from_db(fields=[field_name])
+-            else:
+                 data[field_name] = val
+         return data[field_name]
+ 
+@@ -322,3 +371,18 @@ class FilteredRelation:
+         query = compiler.query
+         where = query.build_filtered_relation_q(self.condition, reuse=set(self.path))
+         return compiler.compile(where)
++
++
++
++
++    def deconstruct(self):
++        path = "%s.%s" % (self.__class__.__module__, self.__class__.__name__)
++        if path.startswith("django.db.models.query_utils"):
++            path = path.replace("django.db.models.query_utils", "django.db.models")
++        args, kwargs = (), {}
++        args = tuple(self.children)
++        if self.connector != self.default:
++            kwargs = {"_connector": self.connector}
++        if self.negated:
++            kwargs["_negated"] = True
++        return path, args, kwargs
+diff --git a/test_deconstruct.py b/test_deconstruct.py
+new file mode 100644
+index 0000000000..60f4f9af17
+--- /dev/null
++++ b/test_deconstruct.py
+@@ -0,0 +1,13 @@
++import django
++from django.db.models import Q
++from django.contrib.auth import get_user_model
++from django.db.models import Exists
++
++def test_deconstruct():
++    django.setup()
++    user_model = get_user_model()
++    q = Q(Exists(user_model.objects.filter(username='jim')))
++    print(q.deconstruct())
++
++if __name__ == "__main__":
++    test_deconstruct()
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..bb098b5a2e
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,11 @@
++SECRET_KEY = 'dummy'
++INSTALLED_APPS = [
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}

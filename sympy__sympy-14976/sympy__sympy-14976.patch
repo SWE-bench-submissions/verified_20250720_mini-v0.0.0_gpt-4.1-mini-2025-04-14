@@ -1,0 +1,525 @@
+diff --git a/AddIndex.py b/AddIndex.py
+new file mode 100644
+index 0000000000..c144146b14
+--- /dev/null
++++ b/AddIndex.py
+@@ -0,0 +1,13 @@
++class AddIndex(IndexOperation):
++    def __init__(self, model_name, index):
++        self.model_name = model_name
++        self.index = index
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, RemoveIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.index.name == operation.name
++        ):
++            return []
++        return None
+diff --git a/add_index_temp.py b/add_index_temp.py
+new file mode 100644
+index 0000000000..31bb8170de
+--- /dev/null
++++ b/add_index_temp.py
+@@ -0,0 +1,19 @@
++    class AddIndex(IndexOperation):
++    def reduce(self, operation, app_label):
++    if (
++    isinstance(operation, RemoveIndex)
++    and self.model_name_lower == operation.model_name_lower
++    and self.index.name == operation.name
++    ):
++    return []
++    return None
++    
++    class RemoveIndex(IndexOperation):
++    def reduce(self, operation, app_label):
++    if (
++    isinstance(operation, AddIndex)
++    and self.model_name_lower == operation.model_name_lower
++    and self.name == operation.index.name
++    ):
++    return []
++    return None
+diff --git a/add_remove_index_temp.py b/add_remove_index_temp.py
+new file mode 100644
+index 0000000000..7f39a89b57
+--- /dev/null
++++ b/add_remove_index_temp.py
+@@ -0,0 +1,64 @@
++class AddIndex(IndexOperation):
++    """Add an index on a model."""
++
++    def __init__(self, model_name, index):
++        self.model_name = model_name
++        if not index.name:
++            raise ValueError(
++                "Indexes passed to AddIndex operations require a name "
++                "argument. %r doesn't have one." % index
++            )
++        self.index = index
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, RemoveIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.index.name == operation.name
++        ):
++            return []
++        return None
++
++    def state_forwards(self, app_label, state):
++        state.add_index(app_label, self.model_name_lower, self.index)
++
++    def database_forwards(self, app_label, schema_editor, from_state, to_state):
++        model = to_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            schema_editor.add_index(model, self.index)
++
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        model = from_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            schema_editor.remove_index(model, self.index)
++
++    def deconstruct(self):
++        kwargs = {
++            "model_name": self.model_name,
++            "index": self.index,
++        }
++        return (
++            self.__class__.__qualname__,
++            [],
++            kwargs,
++        )
++
++    def describe(self):
++        if self.index.expressions:
++            return "Create index %s on %s on model %s" % (
++                self.index.name,
++                ", ".join([str(expression) for expression in self.index.expressions]),
++                self.model_name,
++            )
++        return "Create index %s on field(s) %s of model %s" % (
++            self.index.name,
++            ", ".join(self.index.fields),
++            self.model_name,
++        )
++
++    @property
++    def migration_name_fragment(self):
++        return "%s_%s" % (self.model_name_lower, self.index.name.lower())
++
++
++class RemoveIndex(IndexOperation):
+diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py
+index 967a91fdc8..f061b0b0c6 100644
+--- a/django/db/migrations/operations/models.py
++++ b/django/db/migrations/operations/models.py
+@@ -807,74 +807,26 @@ class IndexOperation(Operation):
+     def model_name_lower(self):
+         return self.model_name.lower()
+ 
+-
+-class AddIndex(IndexOperation):
+-    """Add an index on a model."""
+-
+-    def __init__(self, model_name, index):
+-        self.model_name = model_name
+-        if not index.name:
+-            raise ValueError(
+-                "Indexes passed to AddIndex operations require a name "
+-                "argument. %r doesn't have one." % index
+-            )
+-        self.index = index
+-
+-    def state_forwards(self, app_label, state):
+-        state.add_index(app_label, self.model_name_lower, self.index)
+-
+-    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+-        model = to_state.apps.get_model(app_label, self.model_name)
+-        if self.allow_migrate_model(schema_editor.connection.alias, model):
+-            schema_editor.add_index(model, self.index)
+-
+-    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+-        model = from_state.apps.get_model(app_label, self.model_name)
+-        if self.allow_migrate_model(schema_editor.connection.alias, model):
+-            schema_editor.remove_index(model, self.index)
+-
+-    def deconstruct(self):
+-        kwargs = {
+-            "model_name": self.model_name,
+-            "index": self.index,
+-        }
+-        return (
+-            self.__class__.__qualname__,
+-            [],
+-            kwargs,
+-        )
+-
+-    def describe(self):
+-        if self.index.expressions:
+-            return "Create index %s on %s on model %s" % (
+-                self.index.name,
+-                ", ".join([str(expression) for expression in self.index.expressions]),
+-                self.model_name,
+-            )
+-        return "Create index %s on field(s) %s of model %s" % (
+-            self.index.name,
+-            ", ".join(self.index.fields),
+-            self.model_name,
+-        )
+-
+-    @property
+-    def migration_name_fragment(self):
+-        return "%s_%s" % (self.model_name_lower, self.index.name.lower())
+-
+-
+-class RemoveIndex(IndexOperation):
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, AddIndex) and
++            self.model_name_lower == operation.model_name_lower and
++            self.name == operation.index.name
++        ):
++            return []
++        return None
+     """Remove an index from a model."""
+ 
+     def __init__(self, model_name, name):
+-        self.model_name = model_name
+-        self.name = name
++    self.model_name = model_name
++    self.name = name
+ 
+     def state_forwards(self, app_label, state):
+-        state.remove_index(app_label, self.model_name_lower, self.name)
++    state.remove_index(app_label, self.model_name_lower, self.name)
+ 
+     def database_forwards(self, app_label, schema_editor, from_state, to_state):
+-        model = from_state.apps.get_model(app_label, self.model_name)
+-        if self.allow_migrate_model(schema_editor.connection.alias, model):
++    model = from_state.apps.get_model(app_label, self.model_name)
++    if self.allow_migrate_model(schema_editor.connection.alias, model):
+             from_model_state = from_state.models[app_label, self.model_name_lower]
+             index = from_model_state.get_index_by_name(self.name)
+             schema_editor.remove_index(model, index)
+@@ -884,25 +836,25 @@ class RemoveIndex(IndexOperation):
+         if self.allow_migrate_model(schema_editor.connection.alias, model):
+             to_model_state = to_state.models[app_label, self.model_name_lower]
+             index = to_model_state.get_index_by_name(self.name)
+-            schema_editor.add_index(model, index)
++           schema_editor.add_index(model, index)
+ 
+     def deconstruct(self):
+-        kwargs = {
+-            "model_name": self.model_name,
+-            "name": self.name,
+-        }
+-        return (
+-            self.__class__.__qualname__,
+-            [],
+-            kwargs,
+-        )
++       kwargs = {
++           "model_name": self.model_name,
++           "name": self.name,
++       }
++       return (
++           self.__class__.__qualname__,
++           [],
++           kwargs,
++       )
+ 
+     def describe(self):
+-        return "Remove index %s from %s" % (self.name, self.model_name)
++       return "Remove index %s from %s" % (self.name, self.model_name)
+ 
+     @property
+     def migration_name_fragment(self):
+-        return "remove_%s_%s" % (self.model_name_lower, self.name.lower())
++       return "remove_%s_%s" % (self.model_name_lower, self.name.lower())
+ 
+ 
+ class RenameIndex(IndexOperation):
+@@ -1135,3 +1087,227 @@ class RemoveConstraint(IndexOperation):
+     @property
+     def migration_name_fragment(self):
+         return "remove_%s_%s" % (self.model_name_lower, self.name.lower())
++
++    """Remove an index from a model."""
++
++    def __init__(self, model_name, name):
++        self.model_name = model_name
++        self.name = name
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, AddIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.name == operation.index.name
++        ):
++            return []
++        return None
++
++    """Remove an index from a model."""
++
++    def __init__(self, model_name, name):
++        self.model_name = model_name
++        self.name = name
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, AddIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.name == operation.index.name
++        ):
++            return []
++        return None
++
++    def state_forwards(self, app_label, state):
++        state.remove_index(app_label, self.model_name_lower, self.name)
++
++    def database_forwards(self, app_label, schema_editor, from_state, to_state):
++        model = from_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            from_model_state = from_state.models[app_label, self.model_name_lower]
++            index = from_model_state.get_index_by_name(self.name)
++            schema_editor.remove_index(model, index)
++
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        model = to_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            to_model_state = to_state.models[app_label, self.model_name_lower]
++            index = to_model_state.get_index_by_name(self.name)
++            schema_editor.add_index(model, index)
++
++    def deconstruct(self):
++        kwargs = {
++            "model_name": self.model_name,
++            "name": self.name,
++        }
++        return (
++            self.__class__.__qualname__,
++            [],
++            kwargs,
++        )
++
++    def describe(self):
++        return "Remove index %s from %s" % (self.name, self.model_name)
++
++    @property
++    def migration_name_fragment(self):
++        return "remove_%s_%s" % (self.model_name_lower, self.name.lower())
++    """Remove an index from a model."""
++
++    def __init__(self, model_name, name):
++        self.model_name = model_name
++        self.name = name
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, AddIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.name == operation.index.name
++        ):
++            return []
++        return None
++
++    def state_forwards(self, app_label, state):
++        state.remove_index(app_label, self.model_name_lower, self.name)
++
++    def database_forwards(self, app_label, schema_editor, from_state, to_state):
++        model = from_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            from_model_state = from_state.models[app_label, self.model_name_lower]
++            index = from_model_state.get_index_by_name(self.name)
++            schema_editor.remove_index(model, index)
++
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        model = to_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            to_model_state = to_state.models[app_label, self.model_name_lower]
++            index = to_model_state.get_index_by_name(self.name)
++            schema_editor.add_index(model, index)
++
++    def deconstruct(self):
++        kwargs = {
++            "model_name": self.model_name,
++            "name": self.name,
++        }
++        return (
++            self.__class__.__qualname__,
++            [],
++            kwargs,
++        )
++
++    def describe(self):
++        return "Remove index %s from %s" % (self.name, self.model_name)
++
++    @property
++    def migration_name_fragment(self):
++        return "remove_%s_%s" % (self.model_name_lower, self.name.lower())
++    """Remove an index from a model."""
++
++    def __init__(self, model_name, name):
++        self.model_name = model_name
++        self.name = name
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, AddIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.name == operation.index.name
++        ):
++            return []
++        return None
++
++    def state_forwards(self, app_label, state):
++        state.remove_index(app_label, self.model_name_lower, self.name)
++
++    def database_forwards(self, app_label, schema_editor, from_state, to_state):
++        model = from_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            from_model_state = from_state.models[app_label, self.model_name_lower]
++            index = from_model_state.get_index_by_name(self.name)
++            schema_editor.remove_index(model, index)
++
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        model = to_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            to_model_state = to_state.models[app_label, self.model_name_lower]
++            index = to_model_state.get_index_by_name(self.name)
++            schema_editor.add_index(model, index)
++
++    def deconstruct(self):
++        kwargs = {
++            "model_name": self.model_name,
++            "name": self.name,
++        }
++        return (
++            self.__class__.__qualname__,
++            [],
++            kwargs,
++        )
++
++    def describe(self):
++        return "Remove index %s from %s" % (self.name, self.model_name)
++
++    @property
++    def migration_name_fragment(self):
++        return "remove_%s_%s" % (self.model_name_lower, self.name.lower())
++class AddIndex(IndexOperation):
++    """Add an index on a model."""
++
++    def __init__(self, model_name, index):
++        self.model_name = model_name
++        if not index.name:
++            raise ValueError(
++                "Indexes passed to AddIndex operations require a name "
++                "argument. %r doesn't have one." % index
++            )
++        self.index = index
++
++    def reduce(self, operation, app_label):
++        if (
++            isinstance(operation, RemoveIndex)
++            and self.model_name_lower == operation.model_name_lower
++            and self.index.name == operation.name
++        ):
++            return []
++        return None
++
++    def state_forwards(self, app_label, state):
++        state.add_index(app_label, self.model_name_lower, self.index)
++
++    def database_forwards(self, app_label, schema_editor, from_state, to_state):
++        model = to_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            schema_editor.add_index(model, self.index)
++
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        model = from_state.apps.get_model(app_label, self.model_name)
++        if self.allow_migrate_model(schema_editor.connection.alias, model):
++            schema_editor.remove_index(model, self.index)
++
++    def deconstruct(self):
++        kwargs = {
++            "model_name": self.model_name,
++            "index": self.index,
++        }
++        return (
++            self.__class__.__qualname__,
++            [],
++            kwargs,
++        )
++
++    def describe(self):
++        if self.index.expressions:
++            return "Create index %s on %s on model %s" % (
++                self.index.name,
++                ", ".join([str(expression) for expression in self.index.expressions]),
++                self.model_name,
++            )
++        return "Create index %s on field(s) %s of model %s" % (
++            self.index.name,
++            ", ".join(self.index.fields),
++            self.model_name,
++        )
++
++    @property
++    def migration_name_fragment(self):
++        return "%s_%s" % (self.model_name_lower, self.index.name.lower())
+diff --git a/test_reduce_add_remove_index.py b/test_reduce_add_remove_index.py
+new file mode 100644
+index 0000000000..61cbf76043
+--- /dev/null
++++ b/test_reduce_add_remove_index.py
+@@ -0,0 +1,30 @@
++from django.db.migrations.operations.models import AddIndex, RemoveIndex
++from django.db.migrations.optimizer import MigrationOptimizer
++from django.db.models import Index
++
++# Create dummy index and model name
++index_name = "test_index"
++model_name = "TestModel"
++
++class DummyIndex(Index):
++    def __init__(self, name):
++        self.name = name
++        self.fields = ["field1"]
++        self.expressions = []
++
++index = DummyIndex(index_name)
++
++add_index_op = AddIndex(model_name, index)
++remove_index_op = RemoveIndex(model_name, index_name)
++
++optimizer = MigrationOptimizer()
++
++# Test optimization with AddIndex followed by RemoveIndex
++ops = [add_index_op, remove_index_op]
++optimized_ops = optimizer.optimize(ops, "app_label")
++print("Optimized operations (AddIndex followed by RemoveIndex):", optimized_ops)
++
++# Test optimization with RemoveIndex followed by AddIndex
++ops = [remove_index_op, add_index_op]
++optimized_ops = optimizer.optimize(ops, "app_label")
++print("Optimized operations (RemoveIndex followed by AddIndex):", optimized_ops)
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..543a1cabb9
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,11 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}

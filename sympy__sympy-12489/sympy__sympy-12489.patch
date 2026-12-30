@@ -1,0 +1,181 @@
+diff --git a/lib/matplotlib/axes/_base.py b/lib/matplotlib/axes/_base.py
+index 5203e3232c..8f3621700a 100644
+--- a/lib/matplotlib/axes/_base.py
++++ b/lib/matplotlib/axes/_base.py
+@@ -2467,42 +2467,40 @@ class _AxesBase(martist.Artist):
+         for artist in self._children:
+             if not visible_only or artist.get_visible():
+                 if isinstance(artist, mlines.Line2D):
+-                    self._update_line_limits(artist)
+-                elif isinstance(artist, mpatches.Patch):
+-                    self._update_patch_limits(artist)
+-                elif isinstance(artist, mimage.AxesImage):
+-                    self._update_image_limits(artist)
+-
+-    def update_datalim(self, xys, updatex=True, updatey=True):
+         """
+         Extend the `~.Axes.dataLim` Bbox to include the given points.
+-
++        
+         If no data is set currently, the Bbox will ignore its limits and set
+         the bound to be the bounds of the xydata (*xys*). Otherwise, it will
+         compute the bounds of the union of its current data and the data in
+         *xys*.
+-
++        
+         Parameters
+         ----------
+         xys : 2D array-like
+             The points to include in the data limits Bbox. This can be either
+             a list of (x, y) tuples or a (N, 2) array.
+-
++        
+         updatex, updatey : bool, default: True
+             Whether to update the x/y limits.
+         """
+-        xys = np.asarray(xys)
+-        if not np.any(np.isfinite(xys)):
+-            return
+-        self.dataLim.update_from_data_xy(xys, self.ignore_existing_data_limits,
+-                                         updatex=updatex, updatey=updatey)
+-        self.ignore_existing_data_limits = False
+ 
++            `polar` entries is popped, if present.  Note that this dict is
++            mutated in-place!
++        convert : bool, default: True
++            Whether to return the original datasets or the converted ones.
++
++        Returns
++        -------
++        list
++            Either the original datasets if *convert* is False, or the
++            converted ones if *convert* is True (the default).
++        """
+     def _process_unit_info(self, datasets=None, kwargs=None, *, convert=True):
+         """
+         Set axis units based on *datasets* and *kwargs*, and optionally apply
+         unit conversions to *datasets*.
+-
++        
+         Parameters
+         ----------
+         datasets : list
+@@ -2510,36 +2508,20 @@ class _AxesBase(martist.Artist):
+             as in `._axis_map`).  Individual datasets can also be None
+             (which gets passed through).
+         kwargs : dict
+-            Other parameters from which unit info (i.e., the *xunits*,
+-            *yunits*, *zunits* (for 3D Axes), *runits* and *thetaunits* (for
+-            polar) entries) is popped, if present.  Note that this dict is
++            Other parameters from which unit info (i.e., the `xunits`,
++            'yunits', 'zunits' , 'runits' and 'thetaunits'  entries
++            `polar` entries is popped, if present.  Note that this dict is
+             mutated in-place!
+         convert : bool, default: True
+             Whether to return the original datasets or the converted ones.
+-
++        
+         Returns
+         -------
+         list
+             Either the original datasets if *convert* is False, or the
+             converted ones if *convert* is True (the default).
+         """
+-        # The API makes datasets a list of pairs rather than an axis_name to
+-        # dataset mapping because it is sometimes necessary to process multiple
+-        # datasets for a single axis, and concatenating them may be tricky
+-        # (e.g. if some are scalars, etc.).
+-        datasets = datasets or []
+-        kwargs = kwargs or {}
+-        axis_map = self._axis_map
+-        for axis_name, data in datasets:
+-            try:
+-                axis = axis_map[axis_name]
+-            except KeyError:
+-                raise ValueError(f"Invalid axis name: {axis_name!r}") from None
+-            # Update from data if axis is already set but no unit is set yet.
+-            if axis is not None and data is not None and not axis.have_units():
+-                axis.update_units(data)
+-        for axis_name, axis in axis_map.items():
+-            # Return if no axis is set.
++
+             if axis is None:
+                 continue
+             # Check for units in the kwargs, and if present update axis.
+@@ -2755,39 +2737,29 @@ class _AxesBase(martist.Artist):
+     def autoscale(self, enable=True, axis='both', tight=None):
+         """
+         Autoscale the axis view to the data (toggle).
+-
+-        Convenience method for simple axis view autoscaling.
+-        It turns autoscaling on or off, and then,
+-        if autoscaling for either axis is on, it performs
+-        the autoscaling on the specified axis or Axes.
+-
+-        Parameters
+-        ----------
+-        enable : bool or None, default: True
+-            True turns autoscaling on, False turns it off.
+-            None leaves the autoscaling state unchanged.
+-        axis : {'both', 'x', 'y'}, default: 'both'
+-            The axis on which to operate.  (For 3D Axes, *axis* can also be set
+-            to 'z', and 'both' refers to all three axes.)
+-        tight : bool or None, default: None
+-            If True, first set the margins to zero.  Then, this argument is
+-            forwarded to `~.axes.Axes.autoscale_view` (regardless of
+-            its value); see the description of its behavior there.
++    def autoscale(self, enable=True, axis="both", tight=None):
++        """
++        Autoscale the axis view to the data (toggle).
+         """
+         if enable is None:
+             scalex = True
+             scaley = True
+         else:
+-            if axis in ['x', 'both']:
++            if axis in ["x", "both"]:
+                 self.set_autoscalex_on(bool(enable))
+                 scalex = self.get_autoscalex_on()
+             else:
+                 scalex = False
+-            if axis in ['y', 'both']:
++            if axis in ["y", "both"]:
+                 self.set_autoscaley_on(bool(enable))
+                 scaley = self.get_autoscaley_on()
+             else:
+                 scaley = False
++        if scalex or scaley:
++            self.autoscale_view(scalex=scalex, scaley=scaley, tight=tight)
++
++            else:
++                scaley = False
+         if tight and scalex:
+             self._xmargin = 0
+         if tight and scaley:
+diff --git a/test_twin_stackplot.py b/test_twin_stackplot.py
+new file mode 100644
+index 0000000000..a8fa8bd151
+--- /dev/null
++++ b/test_twin_stackplot.py
+@@ -0,0 +1,21 @@
++import matplotlib.pyplot as plt
++
++def print_datalim(*ax):
++    for ax_ in ax:
++        print(ax_.dataLim.intervaly, end=' / ')
++    print()
++
++df1_index = ['16 May', '17 May']  # == df2_index
++df1_values = [-22.717708333333402, 26.584999999999937]
++df2_values = [-0.08501399999999998, -2.9833019999999966]
++
++fig, ax1 = plt.subplots()
++
++ax1.stackplot(df1_index, df1_values)
++print_datalim(ax1)
++
++ax2 = ax1.twinx()  # instantiate a second axes that shares the same x-axis
++print_datalim(ax1, ax2)
++
++ax2.plot(df1_index, df2_values)
++print_datalim(ax1, ax2)
