@@ -1,0 +1,138 @@
+diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py
+index 90fc31bee5..38b77e404f 100644
+--- a/django/db/migrations/operations/models.py
++++ b/django/db/migrations/operations/models.py
+@@ -140,6 +140,20 @@ class CreateModel(ModelOperation):
+             and not self.options.get("proxy", False)
+         ):
+             return []
++        elif (
++            isinstance(operation, AlterModelManagers)
++            and self.name_lower == operation.name_lower
++        ):
++            managers = self.managers + operation.managers
++            return [
++                CreateModel(
++                    self.name,
++                    fields=self.fields,
++                    options=self.options,
++                    bases=self.bases,
++                    managers=managers,
++                ),
++            ]
+         elif (
+             isinstance(operation, RenameModel)
+             and self.name_lower == operation.old_name_lower
+@@ -153,6 +167,20 @@ class CreateModel(ModelOperation):
+                     managers=self.managers,
+                 ),
+             ]
++        elif (
++            isinstance(operation, AlterModelManagers)
++            and self.name_lower == operation.name_lower
++        ):
++            managers = self.managers + operation.managers
++            return [
++                CreateModel(
++                    self.name,
++                    fields=self.fields,
++                    options=self.options,
++                    bases=self.bases,
++                    managers=managers,
++                ),
++            ]
+         elif (
+             isinstance(operation, AlterModelOptions)
+             and self.name_lower == operation.name_lower
+diff --git a/run_tests.py b/run_tests.py
+new file mode 100644
+index 0000000000..9717ee9028
+--- /dev/null
++++ b/run_tests.py
+@@ -0,0 +1,12 @@
++import os
++import django
++from django.conf import settings
++from django.test.utils import get_runner
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.i18n.sampleproject.sampleproject.settings'
++django.setup()
++
++TestRunner = get_runner(settings)
++test_runner = TestRunner()
++failures = test_runner.run_tests(['tests.migrations.test_optimizer'])
++exit(bool(failures))
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/migrations/models.py b/tests/migrations/models.py
+index 0d728561d0..8a83cbfefb 100644
+--- a/tests/migrations/models.py
++++ b/tests/migrations/models.py
+@@ -7,20 +7,24 @@ class CustomModelBase(models.base.ModelBase):
+ 
+ 
+ class ModelWithCustomBase(models.Model, metaclass=CustomModelBase):
++    class Meta:
++        app_label = "tests"
+     pass
+ 
+ 
+ class UnicodeModel(models.Model):
+-    title = models.CharField("ÚÑÍ¢ÓÐÉ", max_length=20, default="“Ðjáñgó”")
+-
+     class Meta:
++        app_label = "tests"
+         # Disable auto loading of this model as we load it on our own
+         apps = Apps()
+         verbose_name = "úñí©óðé µóðéø"
+         verbose_name_plural = "úñí©óðé µóðéøß"
+ 
++    title = models.CharField("ÚÑÍ¢ÓÐÉ", max_length=20, default="“Ðjáñgó”")
++
+     def __str__(self):
+         return self.title
++        return self.title
+ 
+ 
+ class Unserializable:
+@@ -32,14 +36,13 @@ class Unserializable:
+ 
+ 
+ class UnserializableModel(models.Model):
+-    title = models.CharField(max_length=20, default=Unserializable())
+-
+     class Meta:
++        app_label = "tests"
+         # Disable auto loading of this model as we load it on our own
+         apps = Apps()
+ 
++    title = models.CharField(max_length=20, default=Unserializable())
+ 
+-class UnmigratedModel(models.Model):
+     """
+     A model that is in a migration-less app (which this app is
+     if its migrations directory has not been repointed)
+diff --git a/tests/migrations/test_optimizer.py b/tests/migrations/test_optimizer.py
+index 59dd401a3c..104dbd60ae 100644
+--- a/tests/migrations/test_optimizer.py
++++ b/tests/migrations/test_optimizer.py
+@@ -1090,3 +1090,18 @@ class OptimizerTests(SimpleTestCase):
+                 ),
+             ],
+         )
++
++    def test_create_alter_model_managers(self):
++        self.assertOptimizesTo(
++            [
++                migrations.CreateModel("Foo", fields=[], managers=[("objects", EmptyManager())]),
++                migrations.AlterModelManagers("Foo", managers=[("custom", EmptyManager())]),
++            ],
++            [
++                migrations.CreateModel(
++                    "Foo",
++                    fields=[],
++                    managers=[("objects", EmptyManager()), ("custom", EmptyManager())],
++                ),
++            ],
++        )

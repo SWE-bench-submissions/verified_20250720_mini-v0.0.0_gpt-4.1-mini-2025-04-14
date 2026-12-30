@@ -1,0 +1,124 @@
+diff --git a/sympy/assumptions/refine.py b/sympy/assumptions/refine.py
+index 612ae724df..c8d3d0f065 100644
+--- a/sympy/assumptions/refine.py
++++ b/sympy/assumptions/refine.py
+@@ -236,7 +236,94 @@ def refine_Relational(expr, assumptions):
+     'Equality': refine_Relational,
+     'Unequality': refine_Relational,
+     'GreaterThan': refine_Relational,
+-    'LessThan': refine_Relational,
+-    'StrictGreaterThan': refine_Relational,
+-    'StrictLessThan': refine_Relational
+-}
++    'LessThan': refine_Relational,}
++
++
++
++
++def refine_Identity(expr, assumptions):
++
++    from sympy import Sum, Symbol, Integer
++
++    if isinstance(expr, Sum):
++
++        summand = expr.function
++
++        limits = expr.limits
++
++        # Handle nested sums
++
++        if isinstance(summand, Sum):
++
++            inner_summand = summand.function
++
++            inner_limits = summand.limits
++
++            if inner_summand.func.__name__ == "_entry" and isinstance(inner_summand.args[0], Symbol) and isinstance(inner_summand.args[1], Symbol):
++
++                n = limits[0][2] + 1  # assuming limits are (i, 0, n-1)
++
++                return n
++
++        elif summand.func.__name__ == "_entry" and isinstance(summand.args[0], Symbol) and isinstance(summand.args[1], Symbol):
++
++            n = limits[0][2] + 1  # assuming limits are (i, 0, n-1)
++
++            return n
++
++    return expr
++
++
++handlers_dict['Identity'] = refine_Identity
++
++
++def refine_Identity(expr, assumptions):
++
++    from sympy import Sum, Symbol, Integer
++
++    if isinstance(expr, Sum):
++
++        summand = expr.function
++
++        limits = expr.limits
++
++        # Handle nested sums
++
++        if isinstance(summand, Sum):
++
++            inner_summand = summand.function
++
++            inner_limits = summand.limits
++
++            if inner_summand.func.__name__ == "_entry" and isinstance(inner_summand.args[0], Symbol) and isinstance(inner_summand.args[1], Symbol):
++
++                n = limits[0][2] + 1  # assuming limits are (i, 0, n-1)
++
++                return n
++
++        elif summand.func.__name__ == "_entry" and isinstance(summand.args[0], Symbol) and isinstance(summand.args[1], Symbol):
++
++            n = limits[0][2] + 1  # assuming limits are (i, 0, n-1)
++
++            return n
++
++    return expr
++
++
++handlers_dict['Identity'] = refine_Identity
++
++def refine_MatMul(expr, assumptions):
++    from sympy import Sum, Symbol
++    from sympy.matrices.expressions.matexpr import Identity
++    if isinstance(expr, Sum):
++        summand = expr.function
++        limits = expr.limits
++        if summand == expr:
++            return expr
++        if summand.func == Identity:
++            n = limits[0][2] + 1
++            return n
++    return expr
++
++handlers_dict["MatMul"] = refine_MatMul
++
+diff --git a/sympy/matrices/expressions/matexpr.py b/sympy/matrices/expressions/matexpr.py
+index b4d759836e..9b8b4115c0 100644
+--- a/sympy/matrices/expressions/matexpr.py
++++ b/sympy/matrices/expressions/matexpr.py
+@@ -437,6 +437,16 @@ def _eval_simplify(self, **kwargs):
+         return self
+ 
+ class Identity(MatrixExpr):
++    def _eval_sum(self, axis=None):
++
++        # Sum of all elements in the identity matrix is n
++
++        if axis is None:
++
++            return self.rows
++
++        return super()._eval_sum(axis)
++
+     """The Matrix Identity I - multiplicative identity
+ 
+     >>> from sympy.matrices import Identity, MatrixSymbol

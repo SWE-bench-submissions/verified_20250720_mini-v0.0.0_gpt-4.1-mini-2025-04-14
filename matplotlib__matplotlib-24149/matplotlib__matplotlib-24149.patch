@@ -1,0 +1,60 @@
+diff --git a/django/db/backends/mysql/base.py b/django/db/backends/mysql/base.py
+index 2cd6248cdb..a71aeeda4f 100644
+--- a/django/db/backends/mysql/base.py
++++ b/django/db/backends/mysql/base.py
+@@ -187,6 +187,7 @@ class DatabaseWrapper(BaseDatabaseWrapper):
+     validation_class = DatabaseValidation
+ 
+     def get_connection_params(self):
++        print('settings_dict keys:', list(self.settings_dict.keys()))
+         kwargs = {
+             'conv': django_conversions,
+             'charset': 'utf8',
+diff --git a/django/db/backends/mysql/operations.py b/django/db/backends/mysql/operations.py
+index 50f85e0621..456d0267d2 100644
+--- a/django/db/backends/mysql/operations.py
++++ b/django/db/backends/mysql/operations.py
+@@ -68,11 +68,6 @@ class DatabaseOperations(BaseDatabaseOperations):
+         else:
+             return "DATE(%s)" % (field_name)
+ 
+-    def _convert_field_to_tz(self, field_name, tzname):
+-        if settings.USE_TZ:
+-            field_name = "CONVERT_TZ(%s, 'UTC', '%s')" % (field_name, tzname)
+-        return field_name
+-
+     def datetime_cast_date_sql(self, field_name, tzname):
+         field_name = self._convert_field_to_tz(field_name, tzname)
+         return "DATE(%s)" % field_name
+@@ -304,3 +299,16 @@ class DatabaseOperations(BaseDatabaseOperations):
+ 
+     def insert_statement(self, ignore_conflicts=False):
+         return 'INSERT IGNORE INTO' if ignore_conflicts else super().insert_statement(ignore_conflicts)
++
++    def _convert_field_to_tz(self, field_name, tzname):
++        db_tz = self.connection.settings_dict.get('TIME_ZONE')
++        django_tz = settings.TIME_ZONE
++        if settings.USE_TZ and db_tz and db_tz != django_tz:
++            field_name = "CONVERT_TZ(%s, '%s', '%s')" % (field_name, db_tz, django_tz)
++        elif settings.USE_TZ and db_tz == django_tz:
++            # No conversion needed if timezones are the same
++            pass
++        elif settings.USE_TZ:
++            # Fallback to original behavior if no db_tz is set
++            field_name = "CONVERT_TZ(%s, 'UTC', '%s')" % (field_name, django_tz)
++        return field_name
+diff --git a/print_db_settings.py b/print_db_settings.py
+new file mode 100644
+index 0000000000..a2a8f79dea
+--- /dev/null
++++ b/print_db_settings.py
+@@ -0,0 +1,9 @@
++import os
++import django
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++django.setup()
++from django.db import connections
++for alias in connections:
++    print(f"Database alias: {alias}")
++    settings_dict = connections[alias].settings_dict
++    print(f"TIME_ZONE: {settings_dict.get('TIME_ZONE', 'Not set')}")

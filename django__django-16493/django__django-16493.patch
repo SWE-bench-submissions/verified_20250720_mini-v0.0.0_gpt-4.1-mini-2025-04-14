@@ -1,0 +1,20 @@
+diff --git a/django/db/models/fields/files.py b/django/db/models/fields/files.py
+index 7a99b12691..667883affa 100644
+--- a/django/db/models/fields/files.py
++++ b/django/db/models/fields/files.py
+@@ -433,9 +433,14 @@ class ImageField(FileField):
+             kwargs["width_field"] = self.width_field
+         if self.height_field:
+             kwargs["height_field"] = self.height_field
++        # Handle storage callable that returns default_storage
++        if callable(self.storage):
++            # Include the callable itself, not the evaluated storage
++            kwargs["storage"] = self.storage
++        elif self.storage != default_storage:
++            kwargs["storage"] = self.storage
+         return name, path, args, kwargs
+ 
+-    def contribute_to_class(self, cls, name, **kwargs):
+         super().contribute_to_class(cls, name, **kwargs)
+         # Attach update_dimension_fields so that dimension fields declared
+         # after their corresponding image field don't stay cleared by

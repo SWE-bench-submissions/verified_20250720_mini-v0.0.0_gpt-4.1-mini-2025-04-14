@@ -1,0 +1,91 @@
+diff --git a/pylint/config/argument.py b/pylint/config/argument.py
+index 30a5fd175..38e9e52bb 100644
+--- a/pylint/config/argument.py
++++ b/pylint/config/argument.py
+@@ -111,26 +111,6 @@ def _regex_transformer(value: str) -> Pattern[str]:
+         raise argparse.ArgumentTypeError(msg) from e
+ 
+ 
+-def _regexp_csv_transfomer(value: str) -> Sequence[Pattern[str]]:
+-    """Transforms a comma separated list of regular expressions."""
+-    patterns: list[Pattern[str]] = []
+-    for pattern in _csv_transformer(value):
+-        patterns.append(_regex_transformer(pattern))
+-    return patterns
+-
+-
+-def _regexp_paths_csv_transfomer(value: str) -> Sequence[Pattern[str]]:
+-    """Transforms a comma separated list of regular expressions paths."""
+-    patterns: list[Pattern[str]] = []
+-    for pattern in _csv_transformer(value):
+-        patterns.append(
+-            re.compile(
+-                str(pathlib.PureWindowsPath(pattern)).replace("\\", "\\\\")
+-                + "|"
+-                + pathlib.PureWindowsPath(pattern).as_posix()
+-            )
+-        )
+-    return patterns
+ 
+ 
+ _TYPE_TRANSFORMERS: dict[str, Callable[[str], _ArgumentTypes]] = {
+@@ -138,14 +118,6 @@ _TYPE_TRANSFORMERS: dict[str, Callable[[str], _ArgumentTypes]] = {
+     "csv": _csv_transformer,
+     "float": float,
+     "int": int,
+-    "confidence": _confidence_transformer,
+-    "non_empty_string": _non_empty_string_transformer,
+-    "path": _path_transformer,
+-    "glob_paths_csv": _glob_paths_csv_transformer,
+-    "py_version": _py_version_transformer,
+-    "regexp": _regex_transformer,
+-    "regexp_csv": _regexp_csv_transfomer,
+-    "regexp_paths_csv": _regexp_paths_csv_transfomer,
+     "string": pylint_utils._unquote,
+     "yn": _yn_transformer,
+ }
+@@ -500,3 +472,31 @@ class _CallableArgument(_Argument):
+         See:
+         https://docs.python.org/3/library/argparse.html#metavar
+         """
++def _regexp_csv_transfomer(value: str) -> Sequence[Pattern[str]]:
++    """Transforms a comma separated list of regular expressions, allowing commas inside parentheses."""
++    import re
++    patterns: list[Pattern[str]] = []
++    # If the value looks like a single regex (e.g., enclosed in parentheses or quotes), treat it as one pattern
++    if (value.startswith("(") and value.endswith(")")) or (value.startswith("\"") and value.endswith("\"")) or (value.startswith("'") and value.endswith("'")):
++        patterns.append(re.compile(value))
++    else:
++        # fallback to splitting on commas
++        for pattern in _csv_transformer(value):
++            patterns.append(_regex_transformer(pattern))
++    return patterns
++
++_TYPE_TRANSFORMERS: dict[str, Callable[[str], _ArgumentTypes]] = {
++    "choice": str,
++    "csv": _csv_transformer,
++    "float": float,
++    "int": int,
++    "confidence": _confidence_transformer,
++    "non_empty_string": _non_empty_string_transformer,
++    "path": _path_transformer,
++    "glob_paths_csv": _glob_paths_csv_transformer,
++    "py_version": _py_version_transformer,
++    "regexp": _regex_transformer,
++    "regexp_csv": _regexp_csv_transfomer,
++    "string": pylint_utils._unquote,
++    "yn": _yn_transformer,
++}
+diff --git a/pylint/lint/base_options.py b/pylint/lint/base_options.py
+index ee811db4e..d5cf87528 100644
+--- a/pylint/lint/base_options.py
++++ b/pylint/lint/base_options.py
+@@ -64,7 +64,7 @@ def _make_linter_options(linter: PyLinter) -> Options:
+         (
+             "ignore-paths",
+             {
+-                "type": "regexp_paths_csv",
++                "type": "regexp_csv",
+                 "metavar": "<pattern>[,<pattern>...]",
+                 "default": [],
+                 "help": "Add files or directories matching the regular expressions patterns to the "

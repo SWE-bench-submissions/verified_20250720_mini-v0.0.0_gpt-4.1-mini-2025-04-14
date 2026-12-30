@@ -1,0 +1,74 @@
+diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py
+index 560548aea..2b16da122 100644
+--- a/src/_pytest/nodes.py
++++ b/src/_pytest/nodes.py
+@@ -91,6 +91,34 @@ _NodeType = TypeVar("_NodeType", bound="Node")
+ 
+ 
+ class NodeMeta(type):
++    def add_marker(
++        self, marker: Union[str, MarkDecorator], append: bool = True
++    ) -> None:
++        """dynamically add a marker object to the node.
++
++        :type marker: ``str`` or ``pytest.mark.*``  object
++        :param marker:
++            ``append=True`` whether to append the marker,
++            if ``False`` insert at position ``0``.
++        """
++        from _pytest.mark import MARK_GEN
++        from _pytest.skipping import evaluate_xfail_marks, xfailed_key
++
++        if isinstance(marker, MarkDecorator):
++            marker_ = marker
++        elif isinstance(marker, str):
++            marker_ = getattr(MARK_GEN, marker)
++        else:
++            raise ValueError("is not a string or pytest.mark.* Marker")
++        self.keywords[marker_.name] = marker_
++        if append:
++            self.own_markers.append(marker_.mark)
++        else:
++            self.own_markers.insert(0, marker_.mark)
++
++        if marker_.name == "xfail":
++            self._store[xfailed_key] = evaluate_xfail_marks(self)
++
+     def __call__(self, *k, **kw):
+         warnings.warn(NODE_USE_FROM_PARENT.format(name=self.__name__), stacklevel=2)
+         return super().__call__(*k, **kw)
+@@ -100,6 +128,34 @@ class NodeMeta(type):
+ 
+ 
+ class Node(metaclass=NodeMeta):
++    def add_marker(
++        self, marker: Union[str, MarkDecorator], append: bool = True
++    ) -> None:
++        """dynamically add a marker object to the node.
++
++        :type marker: ``str`` or ``pytest.mark.*``  object
++        :param marker:
++            ``append=True`` whether to append the marker,
++            if ``False`` insert at position ``0``.
++        """
++        from _pytest.mark import MARK_GEN
++        from _pytest.skipping import evaluate_xfail_marks, xfailed_key
++
++        if isinstance(marker, MarkDecorator):
++            marker_ = marker
++        elif isinstance(marker, str):
++            marker_ = getattr(MARK_GEN, marker)
++        else:
++            raise ValueError("is not a string or pytest.mark.* Marker")
++        self.keywords[marker_.name] = marker_
++        if append:
++            self.own_markers.append(marker_.mark)
++        else:
++            self.own_markers.insert(0, marker_.mark)
++
++        if marker_.name == "xfail":
++            self._store[xfailed_key] = evaluate_xfail_marks(self)
++
+     """ base class for Collector and Item the test collection tree.
+     Collector subclasses have children, Items are terminal nodes."""
+ 

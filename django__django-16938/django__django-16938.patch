@@ -1,0 +1,183 @@
+diff --git a/sklearn/impute/_iterative.py b/sklearn/impute/_iterative.py
+index 1d918bc0c..38e06033a 100644
+--- a/sklearn/impute/_iterative.py
++++ b/sklearn/impute/_iterative.py
+@@ -288,6 +288,7 @@ class IterativeImputer(_BaseImputer):
+         "min_value": [None, Interval(Real, None, None, closed="both"), "array-like"],
+         "max_value": [None, Interval(Real, None, None, closed="both"), "array-like"],
+         "verbose": ["verbose"],
++        "fill_value": [None, object],
+         "random_state": ["random_state"],
+     }
+ 
+@@ -308,7 +309,7 @@ class IterativeImputer(_BaseImputer):
+         verbose=0,
+         random_state=None,
+         add_indicator=False,
+-        keep_empty_features=False,
++        keep_empty_features=False, fill_value=None,
+     ):
+         super().__init__(
+             missing_values=missing_values,
+@@ -317,6 +318,7 @@ class IterativeImputer(_BaseImputer):
+         )
+ 
+         self.estimator = estimator
++        self.fill_value = fill_value
+         self.sample_posterior = sample_posterior
+         self.max_iter = max_iter
+         self.tol = tol
+@@ -595,29 +597,20 @@ class IterativeImputer(_BaseImputer):
+         """
+         if is_scalar_nan(self.missing_values):
+             force_all_finite = "allow-nan"
+-        else:
+-            force_all_finite = True
+-
+-        X = self._validate_data(
+-            X,
+-            dtype=FLOAT_DTYPES,
+-            order="F",
+-            reset=in_fit,
+-            force_all_finite=force_all_finite,
+-        )
+-        _check_inputs_dtype(X, self.missing_values)
+-
+-        X_missing_mask = _get_mask(X, self.missing_values)
+-        mask_missing_values = X_missing_mask.copy()
+-        if self.initial_imputer_ is None:
++        if self.initial_strategy == "constant":
+             self.initial_imputer_ = SimpleImputer(
+                 missing_values=self.missing_values,
+                 strategy=self.initial_strategy,
++                fill_value=self.fill_value,
+                 keep_empty_features=self.keep_empty_features,
+             )
+-            X_filled = self.initial_imputer_.fit_transform(X)
+         else:
+-            X_filled = self.initial_imputer_.transform(X)
++            self.initial_imputer_ = SimpleImputer(
++                missing_values=self.missing_values,
++                strategy=self.initial_strategy,
++                keep_empty_features=self.keep_empty_features,
++            )
++        X_filled = self.initial_imputer_.fit_transform(X)
+ 
+         valid_mask = np.flatnonzero(
+             np.logical_not(np.isnan(self.initial_imputer_.statistics_))
+@@ -632,63 +625,50 @@ class IterativeImputer(_BaseImputer):
+             # imputation
+             mask_missing_values[:, valid_mask] = True
+             Xt = X
+-
+-        return Xt, X_filled, mask_missing_values, X_missing_mask
+-
+-    @staticmethod
+     def _validate_limit(limit, limit_type, n_features):
+-        """Validate the limits (min/max) of the feature values.
+-
+-        Converts scalar min/max limits to vectors of shape `(n_features,)`.
+-
+-        Parameters
+-        ----------
+-        limit: scalar or array-like
+-            The user-specified limit (i.e, min_value or max_value).
+-        limit_type: {'max', 'min'}
+-            Type of limit to validate.
+-        n_features: int
+-            Number of features in the dataset.
+-
+-        Returns
+-        -------
+-        limit: ndarray, shape(n_features,)
+-            Array of limits, one for each feature.
+         """
+-        limit_bound = np.inf if limit_type == "max" else -np.inf
+-        limit = limit_bound if limit is None else limit
++        
++            Parameters
++            ----------
++            limit: scalar or array-like
++                The user-specified limit (i.e, min_value or max_value).
++            limit_type: {'max', 'min'}
++                Type of limit to validate.
++            n_features: int
++                Number of features in the dataset.
++            
++            Returns
++            -------
++            limit: ndarray, shape(n_features,)
++                Array of limits, one for each feature.
++        """
++        """
++            limit_bound = np.inf if limit_type == "max" else -np.inf
++            limit = limit_bound if limit is None else limit
+         if np.isscalar(limit):
+             limit = np.full(n_features, limit)
+         limit = check_array(limit, force_all_finite=False, copy=False, ensure_2d=False)
+         if not limit.shape[0] == n_features:
+             raise ValueError(
+-                f"'{limit_type}_value' should be of "
+-                f"shape ({n_features},) when an array-like "
+-                f"is provided. Got {limit.shape}, instead."
+-            )
+-        return limit
+-
+-    def fit_transform(self, X, y=None):
+-        """Fit the imputer on `X` and return the transformed `X`.
+-
+-        Parameters
+-        ----------
+-        X : array-like, shape (n_samples, n_features)
+-            Input data, where `n_samples` is the number of samples and
+-            `n_features` is the number of features.
+-
+-        y : Ignored
+-            Not used, present for API consistency by convention.
+-
+-        Returns
+-        -------
+-        Xt : array-like, shape (n_samples, n_features)
+-            The imputed input data.
+-        """
+-        self._validate_params()
+-        self.random_state_ = getattr(
+-            self, "random_state_", check_random_state(self.random_state)
+-        )
++                        f"'{limit_type}_value' should be of "
++                        f"shape ({n_features},) when an array-like "
++                        f"is provided. Got {limit.shape}, instead."
++)
++                                    return limit
++    
++        def fit_transform(self, X, y=None):
++    
++    """Fit the imputer on `X` and return the transformed `X`."""
++    
++    self._validate_params()
++    
++    self.random_state_ = getattr(
++    
++    self, "random_state_", check_random_state(self.random_state)
++    
++    )
++    
++        # The rest of the method implementation goes here
+ 
+         if self.estimator is None:
+             from ..linear_model import BayesianRidge
+diff --git a/test_iterative_imputer_fill_value.py b/test_iterative_imputer_fill_value.py
+new file mode 100644
+index 000000000..68e7ae32a
+--- /dev/null
++++ b/test_iterative_imputer_fill_value.py
+@@ -0,0 +1,9 @@
++import numpy as np
++from sklearn.experimental import enable_iterative_imputer  # noqa
++from sklearn.impute import IterativeImputer
++
++X = np.array([[np.nan, 2], [6, np.nan], [7, 6]])
++imp = IterativeImputer(initial_strategy="constant", fill_value=42, max_iter=1, random_state=0)
++X_imputed = imp.fit_transform(X)
++print("Imputed array:")
++print(X_imputed)

@@ -1,0 +1,41 @@
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index abc6f79a15..a287c35506 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -44,6 +44,36 @@ class SystemCheckError(CommandError):
+ 
+ 
+ class CommandParser(ArgumentParser):
++
++
++    class _CommandSubParsersAction(argparse._SubParsersAction):
++
++        def add_parser(self, name, **kwargs):
++
++            # Copy extra arguments from the parent parser
++
++            if hasattr(self._parser_class, "missing_args_message"):
++
++                kwargs.setdefault("missing_args_message", self._parser_class.missing_args_message)
++
++            if hasattr(self._parser_class, "called_from_command_line"):
++
++                kwargs.setdefault("called_from_command_line", self._parser_class.called_from_command_line)
++
++            parser = super().add_parser(name, **kwargs)
++
++            return parser
++
++
++
++    def add_subparsers(self, **kwargs):
++
++        # Use the custom subparsers action
++
++        kwargs.setdefault("parser_class", self.__class__)
++
++        return super().add_subparsers(action=self._CommandSubParsersAction, **kwargs)
++
+     """
+     Customized ArgumentParser class to improve some error messages and prevent
+     SystemExit in several occasions, as SystemExit is unacceptable when a

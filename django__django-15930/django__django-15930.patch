@@ -1,0 +1,92 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 822968ef56..415a538538 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1299,6 +1299,8 @@ class When(Expression):
+         template_params = extra_context
+         sql_params = []
+         condition_sql, condition_params = compiler.compile(self.condition)
++        if not condition_sql.strip():
++            condition_sql = "1=1"
+         template_params["condition"] = condition_sql
+         sql_params.extend(condition_params)
+         result_sql, result_params = compiler.compile(self.result)
+diff --git a/test_case_fix.py b/test_case_fix.py
+new file mode 100644
+index 0000000000..dbe9011155
+--- /dev/null
++++ b/test_case_fix.py
+@@ -0,0 +1,36 @@
++import django
++from django.conf import settings
++from django.db import models
++from django.db.models import Case, When, Value, BooleanField, Q
++
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=['__main__'],
++)
++django.setup()
++
++class User(models.Model):
++    pass
++
++# Create the table
++with django.db.connection.schema_editor() as schema_editor:
++    schema_editor.create_model(User)
++
++# Insert a user
++User.objects.create()
++
++# Test the Case expression with ~Q(pk__in=[])
++qs = User.objects.annotate(
++    _a=Case(
++        When(~Q(pk__in=[]), then=Value(True)),
++        default=Value(False),
++        output_field=BooleanField(),
++    )
++).order_by("-_a").values("pk")
++
++print(list(qs))
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..200b74d164
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,31 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++]
++MIDDLEWARE = [
++    'django.contrib.sessions.middleware.SessionMiddleware',
++    'django.contrib.auth.middleware.AuthenticationMiddleware',
++    'django.contrib.messages.middleware.MessageMiddleware',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [
++                'django.template.context_processors.request',
++                'django.contrib.auth.context_processors.auth',
++                'django.contrib.messages.context_processors.messages',
++            ],
++        },
++    },
++]

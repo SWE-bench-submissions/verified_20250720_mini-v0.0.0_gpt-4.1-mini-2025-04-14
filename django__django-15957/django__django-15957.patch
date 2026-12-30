@@ -1,0 +1,47 @@
+diff --git a/django/db/models/aggregates.py b/django/db/models/aggregates.py
+index a778cd413b..6ff7daaad3 100644
+--- a/django/db/models/aggregates.py
++++ b/django/db/models/aggregates.py
+@@ -1,3 +1,4 @@
++from django.db.models.expressions import Window
+ """
+ Classes to represent the definitions of aggregate functions.
+ """
+@@ -77,6 +78,8 @@ class Aggregate(Func):
+             # returning self.filter and including that in this loop.
+             expressions = super(Aggregate, c).get_source_expressions()
+             for index, expr in enumerate(expressions):
++                if isinstance(expr, Window):
++                    raise FieldError(f"Cannot compute {c.name}(): aggregate function calls cannot contain window function calls")
+                 if expr.contains_aggregate:
+                     before_resolved = self.get_source_expressions()[index]
+                     name = (
+diff --git a/django/db/models/tests/test_aggregate_window_validation.py b/django/db/models/tests/test_aggregate_window_validation.py
+new file mode 100644
+index 0000000000..7d7737a71e
+--- /dev/null
++++ b/django/db/models/tests/test_aggregate_window_validation.py
+@@ -0,0 +1,23 @@
++from django.conf import settings
++settings.configure(DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}, INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth"])
++from django.test import SimpleTestCase
++from django.db.models import Aggregate, Window, F
++from django.db.models.expressions import Expression
++from django.core.exceptions import FieldError
++
++class DummyExpression(Expression):
++    window_compatible = True
++
++class AggregateWindowValidationTests(SimpleTestCase):
++    class DummyQuery:
++        def resolve_ref(self, name, allow_joins=True, reuse=None, summarize=False):
++            return self
++
++    def test_aggregate_with_window_expression_raises(self):
++        dummy_query = self.DummyQuery()
++        window_expr = Window(DummyExpression(), order_by='id')
++        aggregate = Aggregate(window_expr)
++        with self.assertRaises(FieldError) as cm:
++            aggregate.resolve_expression(query=dummy_query)
++            self.assertIn("aggregate function calls cannot contain window function calls", str(cm.exception))
++        self.assertIn("aggregate function calls cannot contain window function calls", str(cm.exception))

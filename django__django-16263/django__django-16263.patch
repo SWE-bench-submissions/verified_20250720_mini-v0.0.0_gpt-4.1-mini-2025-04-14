@@ -1,0 +1,74 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 9735ce10c8..a4a8cbbd8b 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -550,6 +550,69 @@ class Query(BaseExpression):
+         Perform a COUNT() query using the current filter constraints.
+         """
+         obj = self.clone()
++        obj.clear_select_clause()
++        obj.alias_map = {}
++        # Strip unused annotations for count query
++        used_aliases = set()
++        # Collect aliases used in filters
++        for child in obj.where.children:
++            if hasattr(child, "get_source_expressions"):
++                for expr in child.get_source_expressions():
++                    if hasattr(expr, "name") and expr.name in obj.annotations:
++                        used_aliases.add(expr.name)
++        # Collect aliases used in ordering
++        for order in obj.order_by + obj.extra_order_by:
++            if order in obj.annotations:
++                used_aliases.add(order)
++        # Keep only used annotations
++        obj.annotations = {alias: annotation for alias, annotation in obj.annotations.items() if alias in used_aliases}
++
++        obj.clear_select_clause()
++        # Strip unused annotations for count query
++        used_aliases = set()
++        # Collect aliases used in filters
++        for child in obj.where.children:
++            if hasattr(child, "get_source_expressions"):
++                for expr in child.get_source_expressions():
++                    if hasattr(expr, "name") and expr.name in obj.annotations:
++                        used_aliases.add(expr.name)
++        # Collect aliases used in ordering
++        for order in obj.order_by + obj.extra_order_by:
++            if order in obj.annotations:
++                used_aliases.add(order)
++        # Keep only used annotations
++        obj.annotations = {alias: annotation for alias, annotation in obj.annotations.items() if alias in used_aliases}
++
++        # Strip unused annotations for count query
++        used_aliases = set()
++        # Collect aliases used in filters
++        for child in obj.where.children:
++            if hasattr(child, "get_source_expressions"):
++                for expr in child.get_source_expressions():
++                    if hasattr(expr, "name") and expr.name in obj.annotations:
++                        used_aliases.add(expr.name)
++        # Collect aliases used in ordering
++        for order in obj.order_by + obj.extra_order_by:
++            if order in obj.annotations:
++                used_aliases.add(order)
++        # Keep only used annotations
++        obj.annotations = {alias: annotation for alias, annotation in obj.annotations.items() if alias in used_aliases}
++
++        # Strip unused annotations for count query
++        used_aliases = set()
++        # Collect aliases used in filters
++        for child in obj.where.children:
++            if hasattr(child, "get_source_expressions"):
++                for expr in child.get_source_expressions():
++                    if hasattr(expr, "name") and expr.name in obj.annotations:
++                        used_aliases.add(expr.name)
++        # Collect aliases used in ordering
++        for order in obj.order_by + obj.extra_order_by:
++            if order in obj.annotations:
++                used_aliases.add(order)
++        # Keep only used annotations
++        obj.annotations = {alias: annotation for alias, annotation in obj.annotations.items() if alias in used_aliases}
++
+         obj.add_annotation(Count("*"), alias="__count", is_summary=True)
+         return obj.get_aggregation(using, ["__count"])["__count"]
+ 
