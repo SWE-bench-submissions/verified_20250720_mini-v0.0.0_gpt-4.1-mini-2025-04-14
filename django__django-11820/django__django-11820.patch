@@ -1,0 +1,53 @@
+diff --git a/fix_ordering_pk.patch b/fix_ordering_pk.patch
+new file mode 100644
+index 0000000000..ca6e85e220
+--- /dev/null
++++ b/fix_ordering_pk.patch
+@@ -0,0 +1,47 @@
++--- django/db/models/base.py
+++++ django/db/models/base.py
++@@ -383,13 +383,20 @@
++         # Check related fields.
++         for field in related_fields:
+++            if field.endswith("__pk"):
+++                errors.append(
+++                    checks.Error(
+++                        "'ordering' refers to the nonexistent field, related field, or lookup '%s'." % field,
+++                        obj=cls,
+++                        id='models.E015',
+++                    )
+++                )
+++                continue
+++
++             _cls = cls
++             fld = None
++-            for part in field.split(LOOKUP_SEP):
++-                try:
++-                    fld = _cls._meta.get_field(part)
++-                    if fld.is_relation:
++-                        _cls = fld.get_path_info()[-1].to_opts.model
++-                except (FieldDoesNotExist, AttributeError):
++-                    if fld is None or fld.get_transform(part) is None:
++-                        errors.append(
++-                            checks.Error(
++-                                "'ordering' refers to the nonexistent field, "
++-                                "related field, or lookup '%s'." % field,
++-                                obj=cls,
++-                                id='models.E015',
++-                            )
++-                        )
+++            for part in field.split(LOOKUP_SEP):
+++                try:
+++                    fld = _cls._meta.get_field(part)
+++                    if fld.is_relation:
+++                        _cls = fld.get_path_info()[-1].to_opts.model
+++                except (FieldDoesNotExist, AttributeError):
+++                    if fld is None or fld.get_transform(part) is None:
+++                        errors.append(
+++                            checks.Error(
+++                                "'ordering' refers to the nonexistent field, "
+++                                "related field, or lookup '%s'." % field,
+++                                obj=cls,
+++                                id='models.E015',
+++                            )
+++                        )

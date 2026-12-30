@@ -1,0 +1,55 @@
+diff --git a/sympy/combinatorics/homomorphisms.py b/sympy/combinatorics/homomorphisms.py
+index bb7bdf32ba..2e7ea87986 100644
+--- a/sympy/combinatorics/homomorphisms.py
++++ b/sympy/combinatorics/homomorphisms.py
+@@ -332,17 +332,47 @@ def _image(r):
+             # a generator - hence the need for
+             # both indices
+             while i < len(r):
++
+                 power = r_arr[j][1]
+-                if isinstance(domain, PermutationGroup) and r[i] in gens:
+-                    s = domain.generators[gens.index(r[i])]
++
++                base = r[i]
++
++                # Normalize base to generator without inversion
++
++                if isinstance(domain, PermutationGroup):
++
++                    if base in gens:
++
++                        s = domain.generators[gens.index(base)]
++
++                    elif base**-1 in gens:
++
++                        s = domain.generators[gens.index(base**-1)]**-1
++
++                    else:
++
++                        s = base
++
+                 else:
+-                    s = r[i]
++
++                    s = base
++
+                 if s in images:
++
+                     w = w*images[s]**power
++
+                 elif s**-1 in images:
++
+                     w = w*images[s**-1]**power
++
++                else:
++
++                    raise ValueError(f"Generator {s} or its inverse not in images")
++
+                 i += abs(power)
++
+                 j += 1
++
+             return w
+ 
+     for r in rels:

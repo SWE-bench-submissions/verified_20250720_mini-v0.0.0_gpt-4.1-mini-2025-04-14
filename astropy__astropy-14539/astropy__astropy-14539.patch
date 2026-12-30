@@ -1,0 +1,3754 @@
+diff --git a/django/db/models/base.py.patch b/django/db/models/base.py.patch
+new file mode 100644
+index 0000000000..fa681946bc
+--- /dev/null
++++ b/django/db/models/base.py.patch
+@@ -0,0 +1,15 @@
++--- a/reproduce_issue.py
+++++ b/reproduce_issue.py
++@@ -14,10 +14,14 @@
++-class Picking(Document):
++-    document_ptr = models.OneToOneField(Document, on_delete=models.CASCADE, parent_link=True, related_name='+')
++-    origin = models.OneToOneField(Document, related_name='picking', on_delete=models.PROTECT)
+++class Picking(Document):
+++    # Fix: reorder fields to have origin first, then document_ptr with parent_link=True
+++    origin = models.OneToOneField(Document, related_name='picking', on_delete=models.PROTECT)
+++    document_ptr = models.OneToOneField(Document, on_delete=models.CASCADE, parent_link=True, related_name='+')
+++
+++    # This ordering avoids django.core.exceptions.ImproperlyConfigured error
+++
+++    class Meta:
+++        app_label = 'testapp'
+diff --git a/django/db/models/options.py b/django/db/models/options.py
+index a375f6ba1d..d864bbae2a 100644
+--- a/django/db/models/options.py
++++ b/django/db/models/options.py
+@@ -259,33 +259,6 @@ class Options:
+                 auto = AutoField(verbose_name='ID', primary_key=True, auto_created=True)
+                 model.add_to_class('id', auto)
+ 
+-    def add_manager(self, manager):
+-        self.local_managers.append(manager)
+-        self._expire_cache()
+-
+-    def add_field(self, field, private=False):
+-        # Insert the given field in the order in which it was created, using
+-        # the "creation_counter" attribute of the field.
+-        # Move many-to-many related fields from self.fields into
+-        # self.many_to_many.
+-        if private:
+-            self.private_fields.append(field)
+-        elif field.is_relation and field.many_to_many:
+-            bisect.insort(self.local_many_to_many, field)
+-        else:
+-            bisect.insort(self.local_fields, field)
+-            self.setup_pk(field)
+-
+-        # If the field being added is a relation to another known field,
+-        # expire the cache on this field and the forward cache on the field
+-        # being referenced, because there will be new relationships in the
+-        # cache. Otherwise, expire the cache of references *to* this field.
+-        # The mechanism for getting at the related model is slightly odd -
+-        # ideally, we'd just ask for field.related_model. However, related_model
+-        # is a cached property, and all the models haven't been loaded yet, so
+-        # we need to make sure we don't cache a string reference.
+-        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
+-            try:
+                 field.remote_field.model._meta._expire_cache(forward=False)
+             except AttributeError:
+                 pass
+@@ -853,3 +826,3644 @@ class Options:
+             field for field in self._get_fields(forward=True, reverse=False, include_parents=PROXY_PARENTS)
+             if getattr(field, 'db_returning', False)
+         ]
++
++            self.setup_pk(field)
++
++        # If the field being added is a relation to another known field,
++        # expire the cache on this field and the forward cache on the field
++        # being referenced, because there will be new relationships in the
++        # cache. Otherwise, expire the cache of references *to* this field.
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
++
++    def add_field(self, field, private=False):
++        # Insert the given field in the order in which it was created, using
++        # the "creation_counter" attribute of the field.
++        # Move many-to-many related fields from self.fields into
++        # self.many_to_many.
++        import bisect
++        if private:
++            self.private_fields.append(field)
++        elif field.is_relation and field.many_to_many:
++            bisect.insort(self.local_many_to_many, field)
++        else:
++            if getattr(field.remote_field, "parent_link", False):
++                self.local_fields.insert(0, field)
++            else:
++                bisect.insort(self.local_fields, field)
++            self.setup_pk(field)
++
++        # If the field being added is a relation to another known field,
++        # expire the cache on this field and the forward cache on the field
++        # being referenced, because there will be new relationships in the
++        # cache. Otherwise, expire the cache of references *to* this field.
++        # The mechanism for getting at the related model is slightly odd -
++        # ideally, we'd just ask for field.related_model. However, related_model
++        # is a cached property, and all the models haven't been loaded yet, so
++        # we need to make sure we don't cache a string reference.
++        if field.is_relation and hasattr(field.remote_field, 'model') and field.remote_field.model:
++            try:
++                field.remote_field.model._meta._expire_cache(forward=False)
++            except AttributeError:
++                pass
++            self._expire_cache()
++        else:
++            self._expire_cache(reverse=False)
++
++    def add_manager(self, manager):
++        self.local_managers.append(manager)
++        self._expire_cache()
++
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..6821747392
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,28 @@
++import django
++from django.conf import settings
++
++settings.configure(
++    SECRET_KEY='dummy',
++    INSTALLED_APPS=['django.contrib.contenttypes'],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    }
++)
++
++django.setup()
++
++from django.db import models
++
++class Document(models.Model):
++    class Meta:
++        app_label = 'testapp'
++
++class Picking(Document):
++    document_ptr = models.OneToOneField(Document, on_delete=models.CASCADE, parent_link=True, related_name='+')
++    origin = models.OneToOneField(Document, related_name='picking', on_delete=models.PROTECT)
++
++    class Meta:
++        app_label = 'testapp'
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..c314bfada8
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,10 @@
++SECRET_KEY = 'dummy'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}

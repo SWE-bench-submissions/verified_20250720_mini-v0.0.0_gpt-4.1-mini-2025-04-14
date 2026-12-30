@@ -1,0 +1,24 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 387deca527..b823a438d3 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -497,6 +497,7 @@ class QuerySet:
+         objs = list(objs)
+         self._prepare_for_bulk_create(objs)
+         with transaction.atomic(using=self.db, savepoint=False):
++            total_updated = 0
+             objs_with_pk, objs_without_pk = partition(lambda o: o.pk is None, objs)
+             if objs_with_pk:
+                 returned_columns = self._batched_insert(
+@@ -564,8 +565,10 @@ class QuerySet:
+                 update_kwargs[field.attname] = case_statement
+             updates.append(([obj.pk for obj in batch_objs], update_kwargs))
+         with transaction.atomic(using=self.db, savepoint=False):
++            total_updated = 0
+             for pks, update_kwargs in updates:
+-                self.filter(pk__in=pks).update(**update_kwargs)
++                total_updated += self.filter(pk__in=pks).update(**update_kwargs)
++        return total_updated
+     bulk_update.alters_data = True
+ 
+     def get_or_create(self, defaults=None, **kwargs):

@@ -1,0 +1,776 @@
+diff --git a/call_method.py b/call_method.py
+new file mode 100644
+index 0000000000..47eaaf338b
+--- /dev/null
++++ b/call_method.py
+@@ -0,0 +1,367 @@
++    def __call__(self, value):
++        """
++        Validate that the input contains (or does *not* contain, if
++        inverse_match is True) a match for the regular expression.
++        """
++        regex_matches = self.regex.search(str(value))
++        invalid_input = regex_matches if self.inverse_match else not regex_matches
++        if invalid_input:
++            raise ValidationError(self.message, code=self.code)
++
++    def __eq__(self, other):
++        return (
++            isinstance(other, RegexValidator) and
++            self.regex.pattern == other.regex.pattern and
++            self.regex.flags == other.regex.flags and
++            (self.message == other.message) and
++            (self.code == other.code) and
++            (self.inverse_match == other.inverse_match)
++        )
++
++
++@deconstructible
++class URLValidator(RegexValidator):
++    ul = '\u00a1-\uffff'  # unicode letters range (must not be a raw string)
++
++    # IP patterns
++    ipv4_re = r'(?:25[0-5]|2[0-4]\d|[0-1]?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|[0-1]?\d?\d)){3}'
++    ipv6_re = r'\[[0-9a-f:\.]+\]'  # (simple regex, validated later)
++
++    # Host patterns
++    hostname_re = r'[a-z' + ul + r'0-9](?:[a-z' + ul + r'0-9-]{0,61}[a-z' + ul + r'0-9])?'
++    # Max length for domain name labels is 63 characters per RFC 1034 sec. 3.1
++    domain_re = r'(?:\.(?!-)[a-z' + ul + r'0-9-]{1,63}(?<!-))*'
++    tld_re = (
++        r'\.'                                # dot
++        r'(?!-)'                             # can't start with a dash
++        r'(?:[a-z' + ul + '-]{2,63}'         # domain label
++        r'|xn--[a-z0-9]{1,59})'              # or punycode label
++        r'(?<!-)'                            # can't end with a dash
++        r'\.?'                               # may have a trailing dot
++    )
++    host_re = '(' + hostname_re + domain_re + tld_re + '|localhost)'
++
++    regex = _lazy_re_compile(
++        r'^(?:[a-z0-9\.\-\+]*)://'  # scheme is validated separately
++        r'(?:\S+(?::\S*)?@)?'  # user:pass authentication
++        r'(?:' + ipv4_re + '|' + ipv6_re + '|' + host_re + ')'
++        r'(?::\d{2,5})?'  # port
++        r'(?:[/?#][^\s]*)?'  # resource path
++        r'\Z', re.IGNORECASE)
++    message = _('Enter a valid URL.')
++    schemes = ['http', 'https', 'ftp', 'ftps']
++
++    def __init__(self, schemes=None, **kwargs):
++        super().__init__(**kwargs)
++        if schemes is not None:
++            self.schemes = schemes
++
++    def __call__(self, value):
++        # Check first if the scheme is valid
++        scheme = value.split('://')[0].lower()
++        if scheme not in self.schemes:
++            raise ValidationError(self.message, code=self.code)
++
++        # Then check full URL
++        try:
++            super().__call__(value)
++        except ValidationError as e:
++            # Trivial case failed. Try for possible IDN domain
++            if value:
++                try:
++                    scheme, netloc, path, query, fragment = urlsplit(value)
++                except ValueError:  # for example, "Invalid IPv6 URL"
++                    raise ValidationError(self.message, code=self.code)
++                try:
++                    netloc = netloc.encode('idna').decode('ascii')  # IDN -> ACE
++                except UnicodeError:  # invalid domain part
++                    raise e
++                url = urlunsplit((scheme, netloc, path, query, fragment))
++                super().__call__(url)
++            else:
++                raise
++        else:
++            # Now verify IPv6 in the netloc part
++            host_match = re.search(r'^\[(.+)\](?::\d{2,5})?$', urlsplit(value).netloc)
++            if host_match:
++                potential_ip = host_match.groups()[0]
++                try:
++                    validate_ipv6_address(potential_ip)
++                except ValidationError:
++                    raise ValidationError(self.message, code=self.code)
++
++        # The maximum length of a full host name is 253 characters per RFC 1034
++        # section 3.1. It's defined to be 255 bytes or less, but this includes
++        # one byte for the length of the name and one byte for the trailing dot
++        # that's used to indicate absolute names in DNS.
++        if len(urlsplit(value).netloc) > 253:
++            raise ValidationError(self.message, code=self.code)
++
++
++integer_validator = RegexValidator(
++    _lazy_re_compile(r'^-?\d+\Z'),
++    message=_('Enter a valid integer.'),
++    code='invalid',
++)
++
++
++def validate_integer(value):
++    def __call__(self, value):
++        if not value or '@' not in value:
++            raise ValidationError(self.message, code=self.code)
++
++        user_part, domain_part = value.rsplit('@', 1)
++
++        if not self.user_regex.match(user_part):
++            raise ValidationError(self.message, code=self.code)
++
++        if (domain_part not in self.domain_whitelist and
++                not self.validate_domain_part(domain_part)):
++            # Try for possible IDN domain-part
++            try:
++                domain_part = domain_part.encode('idna').decode('ascii')
++            except UnicodeError:
++                pass
++            else:
++                if self.validate_domain_part(domain_part):
++                    return
++            raise ValidationError(self.message, code=self.code)
++
++    def validate_domain_part(self, domain_part):
++        if self.domain_regex.match(domain_part):
++            return True
++
++        literal_match = self.literal_regex.match(domain_part)
++        if literal_match:
++            ip_address = literal_match.group(1)
++            try:
++                validate_ipv46_address(ip_address)
++                return True
++            except ValidationError:
++                pass
++        return False
++
++    def __eq__(self, other):
++        return (
++            isinstance(other, EmailValidator) and
++            (self.domain_whitelist == other.domain_whitelist) and
++            (self.message == other.message) and
++            (self.code == other.code)
++        )
++
++
++validate_email = EmailValidator()
++
++slug_re = _lazy_re_compile(r'^[-a-zA-Z0-9_]+\Z')
++validate_slug = RegexValidator(
++    slug_re,
++    # Translators: "letters" means latin letters: a-z and A-Z.
++    _("Enter a valid 'slug' consisting of letters, numbers, underscores or hyphens."),
++    'invalid'
++)
++
++slug_unicode_re = _lazy_re_compile(r'^[-\w]+\Z')
++validate_unicode_slug = RegexValidator(
++    slug_unicode_re,
++    _("Enter a valid 'slug' consisting of Unicode letters, numbers, underscores, or hyphens."),
++    'invalid'
++)
++
++
++def validate_ipv4_address(value):
++    def __call__(self, value):
++        cleaned = self.clean(value)
++        params = {'limit_value': self.limit_value, 'show_value': cleaned, 'value': value}
++        if self.compare(cleaned, self.limit_value):
++            raise ValidationError(self.message, code=self.code, params=params)
++
++    def __eq__(self, other):
++        return (
++            isinstance(other, self.__class__) and
++            self.limit_value == other.limit_value and
++            self.message == other.message and
++            self.code == other.code
++        )
++
++    def compare(self, a, b):
++        return a is not b
++
++    def clean(self, x):
++        return x
++
++
++@deconstructible
++class MaxValueValidator(BaseValidator):
++    message = _('Ensure this value is less than or equal to %(limit_value)s.')
++    code = 'max_value'
++
++    def compare(self, a, b):
++        return a > b
++
++
++@deconstructible
++class MinValueValidator(BaseValidator):
++    message = _('Ensure this value is greater than or equal to %(limit_value)s.')
++    code = 'min_value'
++
++    def compare(self, a, b):
++        return a < b
++
++
++@deconstructible
++class MinLengthValidator(BaseValidator):
++    message = ngettext_lazy(
++        'Ensure this value has at least %(limit_value)d character (it has %(show_value)d).',
++        'Ensure this value has at least %(limit_value)d characters (it has %(show_value)d).',
++        'limit_value')
++    code = 'min_length'
++
++    def compare(self, a, b):
++        return a < b
++
++    def clean(self, x):
++        return len(x)
++
++
++@deconstructible
++class MaxLengthValidator(BaseValidator):
++    message = ngettext_lazy(
++        'Ensure this value has at most %(limit_value)d character (it has %(show_value)d).',
++        'Ensure this value has at most %(limit_value)d characters (it has %(show_value)d).',
++        'limit_value')
++    code = 'max_length'
++
++    def compare(self, a, b):
++        return a > b
++
++    def clean(self, x):
++        return len(x)
++
++
++@deconstructible
++class DecimalValidator:
++    """
++    Validate that the input does not exceed the maximum number of digits
++    expected, otherwise raise ValidationError.
++    """
++    messages = {
++        'invalid': _('Enter a number.'),
++        'max_digits': ngettext_lazy(
++            'Ensure that there are no more than %(max)s digit in total.',
++            'Ensure that there are no more than %(max)s digits in total.',
++            'max'
++        ),
++        'max_decimal_places': ngettext_lazy(
++            'Ensure that there are no more than %(max)s decimal place.',
++            'Ensure that there are no more than %(max)s decimal places.',
++            'max'
++        ),
++        'max_whole_digits': ngettext_lazy(
++            'Ensure that there are no more than %(max)s digit before the decimal point.',
++            'Ensure that there are no more than %(max)s digits before the decimal point.',
++            'max'
++        ),
++    }
++
++    def __init__(self, max_digits, decimal_places):
++        self.max_digits = max_digits
++        self.decimal_places = decimal_places
++
++    def __call__(self, value):
++        digit_tuple, exponent = value.as_tuple()[1:]
++        if exponent in {'F', 'n', 'N'}:
++            raise ValidationError(self.messages['invalid'])
++        if exponent >= 0:
++            # A positive exponent adds that many trailing zeros.
++            digits = len(digit_tuple) + exponent
++            decimals = 0
++        else:
++            # If the absolute value of the negative exponent is larger than the
++            # number of digits, then it's the same as the number of digits,
++            # because it'll consume all of the digits in digit_tuple and then
++            # add abs(exponent) - len(digit_tuple) leading zeros after the
++            # decimal point.
++            if abs(exponent) > len(digit_tuple):
++                digits = decimals = abs(exponent)
++            else:
++                digits = len(digit_tuple)
++                decimals = abs(exponent)
++        whole_digits = digits - decimals
++
++        if self.max_digits is not None and digits > self.max_digits:
++            raise ValidationError(
++                self.messages['max_digits'],
++                code='max_digits',
++                params={'max': self.max_digits},
++            )
++        if self.decimal_places is not None and decimals > self.decimal_places:
++            raise ValidationError(
++                self.messages['max_decimal_places'],
++                code='max_decimal_places',
++                params={'max': self.decimal_places},
++            )
++        if (self.max_digits is not None and self.decimal_places is not None and
++                whole_digits > (self.max_digits - self.decimal_places)):
++            raise ValidationError(
++                self.messages['max_whole_digits'],
++                code='max_whole_digits',
++                params={'max': (self.max_digits - self.decimal_places)},
++            )
++
++    def __eq__(self, other):
++        return (
++            isinstance(other, self.__class__) and
++            self.max_digits == other.max_digits and
++            self.decimal_places == other.decimal_places
++        )
++
++
++@deconstructible
++class FileExtensionValidator:
++    message = _(
++        "File extension '%(extension)s' is not allowed. "
++        "Allowed extensions are: '%(allowed_extensions)s'."
++    )
++    code = 'invalid_extension'
++
++    def __init__(self, allowed_extensions=None, message=None, code=None):
++        if allowed_extensions is not None:
++            allowed_extensions = [allowed_extension.lower() for allowed_extension in allowed_extensions]
++        self.allowed_extensions = allowed_extensions
++        if message is not None:
++            self.message = message
++        if code is not None:
++            self.code = code
++
++    def __call__(self, value):
++        extension = Path(value.name).suffix[1:].lower()
++        if self.allowed_extensions is not None and extension not in self.allowed_extensions:
++            raise ValidationError(
++                self.message,
++                code=self.code,
++                params={
++                    'extension': extension,
++                    'allowed_extensions': ', '.join(self.allowed_extensions)
++                }
++            )
++
++    def __eq__(self, other):
++        return (
++            isinstance(other, self.__class__) and
++            self.allowed_extensions == other.allowed_extensions and
++            self.message == other.message and
++            self.code == other.code
++        )
++
++
++def get_available_image_extensions():
++    def __call__(self, value):
++        if '\x00' in str(value):
++            raise ValidationError(self.message, code=self.code)
++
++    def __eq__(self, other):
++        return (
++            isinstance(other, self.__class__) and
++            self.message == other.message and
++            self.code == other.code
++        )
+diff --git a/django/core/validators.py b/django/core/validators.py
+index 92394a7eae..463b82e4fd 100644
+--- a/django/core/validators.py
++++ b/django/core/validators.py
+@@ -49,7 +49,14 @@ class RegexValidator:
+ 
+         self.regex = _lazy_re_compile(self.regex, self.flags)
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         """
+         Validate that the input contains (or does *not* contain, if
+         inverse_match is True) a match for the regular expression.
+@@ -107,7 +114,14 @@ class URLValidator(RegexValidator):
+         if schemes is not None:
+             self.schemes = schemes
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         # Check first if the scheme is valid
+         scheme = value.split('://')[0].lower()
+         if scheme not in self.schemes:
+@@ -186,7 +200,14 @@ class EmailValidator:
+         if whitelist is not None:
+             self.domain_whitelist = whitelist
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         if not value or '@' not in value:
+             raise ValidationError(self.message, code=self.code)
+ 
+@@ -315,7 +336,14 @@ class BaseValidator:
+         if message:
+             self.message = message
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         cleaned = self.clean(value)
+         params = {'limit_value': self.limit_value, 'show_value': cleaned, 'value': value}
+         if self.compare(cleaned, self.limit_value):
+@@ -413,7 +441,14 @@ class DecimalValidator:
+         self.max_digits = max_digits
+         self.decimal_places = decimal_places
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         digit_tuple, exponent = value.as_tuple()[1:]
+         if exponent in {'F', 'n', 'N'}:
+             raise ValidationError(self.messages['invalid'])
+@@ -479,7 +514,14 @@ class FileExtensionValidator:
+         if code is not None:
+             self.code = code
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         extension = Path(value.name).suffix[1:].lower()
+         if self.allowed_extensions is not None and extension not in self.allowed_extensions:
+             raise ValidationError(
+@@ -526,7 +568,14 @@ class ProhibitNullCharactersValidator:
+         if code is not None:
+             self.code = code
+ 
+-    def __call__(self, value):
++                        username, password = userinfo, None
++
++                    for part in [username, password]:
++
++                        if part and re.search("[:@/]", part):
++
++                            raise ValidationError(self.message, code=self.code)
++
+         if '\x00' in str(value):
+             raise ValidationError(self.message, code=self.code)
+ 
+diff --git a/new_call_method.py b/new_call_method.py
+new file mode 100644
+index 0000000000..4c4ca7abdb
+--- /dev/null
++++ b/new_call_method.py
+@@ -0,0 +1,55 @@
++    def __call__(self, value):
++        # Check first if the scheme is valid
++        scheme = value.split('://')[0].lower()
++        if scheme not in self.schemes:
++            raise ValidationError(self.message, code=self.code)
++
++        # Then check full URL
++        try:
++            super().__call__(value)
++        except ValidationError as e:
++            # Trivial case failed. Try for possible IDN domain
++            if value:
++                try:
++                    scheme, netloc, path, query, fragment = urlsplit(value)
++                except ValueError:  # for example, "Invalid IPv6 URL"
++                    raise ValidationError(self.message, code=self.code)
++                try:
++                    netloc = netloc.encode('idna').decode('ascii')  # IDN -> ACE
++                except UnicodeError:  # invalid domain part
++                    raise e
++                url = urlunsplit((scheme, netloc, path, query, fragment))
++                super().__call__(url)
++            else:
++                raise
++        else:
++            # Additional validation for username and password characters
++            try:
++                scheme, netloc, path, query, fragment = urlsplit(value)
++            except ValueError:
++                raise ValidationError(self.message, code=self.code)
++            if "@" in netloc:
++                userinfo, hostinfo = netloc.rsplit("@", 1)
++                if ":" in userinfo:
++                    username, password = userinfo.split(":", 1)
++                else:
++                    username, password = userinfo, None
++                for part in [username, password]:
++                    if part and re.search("[:@/]", part):
++                        raise ValidationError(self.message, code=self.code)
++
++            # Now verify IPv6 in the netloc part
++            host_match = re.search(r'^\[(.+)\](?::\d{2,5})?$', netloc)
++            if host_match:
++                potential_ip = host_match.groups()[0]
++                try:
++                    validate_ipv6_address(potential_ip)
++                except ValidationError:
++                    raise ValidationError(self.message, code=self.code)
++
++            # The maximum length of a full host name is 253 characters per RFC 1034
++            # section 3.1. It's defined to be 255 bytes or less, but this includes
++            # one byte for the length of the name and one byte for the trailing dot
++            # that's used to indicate absolute names in DNS.
++            if len(netloc) > 253:
++                raise ValidationError(self.message, code=self.code)
+diff --git a/rewrite_url_validator.py b/rewrite_url_validator.py
+new file mode 100644
+index 0000000000..001a2fa3dc
+--- /dev/null
++++ b/rewrite_url_validator.py
+@@ -0,0 +1,80 @@
++import re
++from urllib.parse import urlsplit, urlunsplit
++from django.core.exceptions import ValidationError
++from django.utils.deconstruct import deconstructible
++
++filename = 'django/core/validators.py'
++
++with open(filename, 'r') as f:
++    lines = f.readlines()
++
++new_lines = []
++in_call = False
++indent = ''
++for line in lines:
++    if line.strip().startswith('def __call__(self, value):') and 'class URLValidator' in ''.join(lines[max(0, lines.index(line)-10):lines.index(line)]):
++        in_call = True
++        indent = line[:line.find('def')]
++        new_lines.append(indent + 'def __call__(self, value):\n')
++        new_lines.append(indent + '    # Check first if the scheme is valid\n')
++        new_lines.append(indent + '    scheme = value.split("://")[0].lower()\n')
++        new_lines.append(indent + '    if scheme not in self.schemes:\n')
++        new_lines.append(indent + '        raise ValidationError(self.message, code=self.code)\n\n')
++        new_lines.append(indent + '    # Then check full URL\n')
++        new_lines.append(indent + '    try:\n')
++        new_lines.append(indent + '        super().__call__(value)\n')
++        new_lines.append(indent + '    except ValidationError as e:\n')
++        new_lines.append(indent + '        # Trivial case failed. Try for possible IDN domain\n')
++        new_lines.append(indent + '        if value:\n')
++        new_lines.append(indent + '            try:\n')
++        new_lines.append(indent + '                scheme, netloc, path, query, fragment = urlsplit(value)\n')
++        new_lines.append(indent + '            except ValueError:  # for example, "Invalid IPv6 URL"\n')
++        new_lines.append(indent + '                raise ValidationError(self.message, code=self.code)\n')
++        new_lines.append(indent + '            try:\n')
++        new_lines.append(indent + '                netloc = netloc.encode("idna").decode("ascii")  # IDN -> ACE\n')
++        new_lines.append(indent + '            except UnicodeError:  # invalid domain part\n')
++        new_lines.append(indent + '                raise e\n')
++        new_lines.append(indent + '            url = urlunsplit((scheme, netloc, path, query, fragment))\n')
++        new_lines.append(indent + '            super().__call__(url)\n')
++        new_lines.append(indent + '        else:\n')
++        new_lines.append(indent + '            raise\n')
++        new_lines.append(indent + '    else:\n')
++        new_lines.append(indent + '        # Additional validation for username and password characters\n')
++        new_lines.append(indent + '        try:\n')
++        new_lines.append(indent + '            scheme, netloc, path, query, fragment = urlsplit(value)\n')
++        new_lines.append(indent + '        except ValueError:\n')
++        new_lines.append(indent + '            raise ValidationError(self.message, code=self.code)\n')
++        new_lines.append(indent + '        if "@" in netloc:\n')
++        new_lines.append(indent + '            userinfo, hostinfo = netloc.rsplit("@", 1)\n')
++        new_lines.append(indent + '            if ":" in userinfo:\n')
++        new_lines.append(indent + '                username, password = userinfo.split(":", 1)\n')
++        new_lines.append(indent + '            else:\n')
++        new_lines.append(indent + '                username, password = userinfo, None\n')
++        new_lines.append(indent + '            for part in [username, password]:\n')
++        new_lines.append(indent + '                if part and re.search("[:@/]", part):\n')
++        new_lines.append(indent + '                    raise ValidationError(self.message, code=self.code)\n\n')
++        new_lines.append(indent + '        # Now verify IPv6 in the netloc part\n')
++        new_lines.append(indent + '        host_match = re.search(r"^\\[(.+)\\](?::\\d{2,5})?$", netloc)\n')
++        new_lines.append(indent + '        if host_match:\n')
++        new_lines.append(indent + '            potential_ip = host_match.groups()[0]\n')
++        new_lines.append(indent + '            try:\n')
++        new_lines.append(indent + '                validate_ipv6_address(potential_ip)\n')
++        new_lines.append(indent + '            except ValidationError:\n')
++        new_lines.append(indent + '                raise ValidationError(self.message, code=self.code)\n\n')
++        new_lines.append(indent + '        # The maximum length of a full host name is 253 characters per RFC 1034\n')
++        new_lines.append(indent + '        # section 3.1. It\'s defined to be 255 bytes or less, but this includes\n')
++        new_lines.append(indent + '        # one byte for the length of the name and one byte for the trailing dot\n')
++        new_lines.append(indent + '        # that\'s used to indicate absolute names in DNS.\n')
++        new_lines.append(indent + '        if len(netloc) > 253:\n')
++        new_lines.append(indent + '            raise ValidationError(self.message, code=self.code)\n')
++    elif in_call:
++        if line.strip().startswith('def ') or line.strip().startswith('@deconstructible') or line.strip().startswith('class '):
++            in_call = False
++            new_lines.append(line)
++        else:
++            continue
++    else:
++        new_lines.append(line)
++
++with open(filename, 'w') as f:
++    f.writelines(new_lines)
+diff --git a/test_url_validator.py b/test_url_validator.py
+new file mode 100644
+index 0000000000..e682775183
+--- /dev/null
++++ b/test_url_validator.py
+@@ -0,0 +1,32 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++
++validator = URLValidator()
++
++# Valid URL
++try:
++    validator("http://user:pass@example.com")
++    print("Valid URL passed")
++except ValidationError:
++    print("Valid URL failed")
++
++# Invalid URL with unencoded colon in username
++try:
++    validator("http://user:name@example.com")
++    print("Invalid URL with colon in username passed")
++except ValidationError:
++    print("Invalid URL with colon in username failed")
++
++# Invalid URL with unencoded at-sign in password
++try:
++    validator("http://user:pa@ss@example.com")
++    print("Invalid URL with at-sign in password passed")
++except ValidationError:
++    print("Invalid URL with at-sign in password failed")
++
++# Invalid URL with unencoded slash in username
++try:
++    validator("http://user/name@example.com")
++    print("Invalid URL with slash in username passed")
++except ValidationError:
++    print("Invalid URL with slash in username failed")
+diff --git a/url_validator_fix.patch b/url_validator_fix.patch
+new file mode 100644
+index 0000000000..4e230fab43
+--- /dev/null
++++ b/url_validator_fix.patch
+@@ -0,0 +1,96 @@
++--- a/django/core/validators.py
+++++ b/django/core/validators.py
++@@ -70,6 +70,26 @@
++     def __call__(self, value):
++         # Check first if the scheme is valid
++-        scheme = value.split('://')[0].lower()
++-        if scheme not in self.schemes:
++-            raise ValidationError(self.message, code=self.code)
++-
++-        # Then check full URL
++-        try:
++-            super().__call__(value)
++-        except ValidationError as e:
++-            # Trivial case failed. Try for possible IDN domain
++-            if value:
++-                try:
++-                    scheme, netloc, path, query, fragment = urlsplit(value)
++-                except ValueError:  # for example, "Invalid IPv6 URL"
++-                    raise ValidationError(self.message, code=self.code)
++-                try:
++-                    netloc = netloc.encode('idna').decode('ascii')  # IDN -> ACE
++-                except UnicodeError:  # invalid domain part
++-                    raise e
++-                url = urlunsplit((scheme, netloc, path, query, fragment))
++-                super().__call__(url)
++-            else:
++-                raise
++-        else:
++-            # Now verify IPv6 in the netloc part
++-            host_match = re.search(r'^\[(.+)\](?::\d{2,5})?$', urlsplit(value).netloc)
++-            if host_match:
++-                potential_ip = host_match.groups()[0]
++-                try:
++-                    validate_ipv6_address(potential_ip)
++-                except ValidationError:
++-                    raise ValidationError(self.message, code=self.code)
++-
++-        # The maximum length of a full host name is 253 characters per RFC 1034
++-        # section 3.1. It's defined to be 255 bytes or less, but this includes
++-        # one byte for the length of the name and one byte for the trailing dot
++-        # that's used to indicate absolute names in DNS.
++-        if len(urlsplit(value).netloc) > 253:
++-            raise ValidationError(self.message, code=self.code)
+++        scheme = value.split('://')[0].lower()
+++        if scheme not in self.schemes:
+++            raise ValidationError(self.message, code=self.code)
+++
+++        # Then check full URL
+++        try:
+++            super().__call__(value)
+++        except ValidationError as e:
+++            # Trivial case failed. Try for possible IDN domain
+++            if value:
+++                try:
+++                    scheme, netloc, path, query, fragment = urlsplit(value)
+++                except ValueError:  # for example, "Invalid IPv6 URL"
+++                    raise ValidationError(self.message, code=self.code)
+++                try:
+++                    netloc = netloc.encode('idna').decode('ascii')  # IDN -> ACE
+++                except UnicodeError:  # invalid domain part
+++                    raise e
+++                url = urlunsplit((scheme, netloc, path, query, fragment))
+++                super().__call__(url)
+++            else:
+++                raise
+++        else:
+++            # Additional validation for username and password characters
+++            try:
+++                scheme, netloc, path, query, fragment = urlsplit(value)
+++            except ValueError:
+++                raise ValidationError(self.message, code=self.code)
+++            if "@" in netloc:
+++                userinfo, hostinfo = netloc.rsplit("@", 1)
+++                if ":" in userinfo:
+++                    username, password = userinfo.split(":", 1)
+++                else:
+++                    username, password = userinfo, None
+++                for part in [username, password]:
+++                    if part and re.search("[:@/]", part):
+++                        raise ValidationError(self.message, code=self.code)
+++
+++            # Now verify IPv6 in the netloc part
+++            host_match = re.search(r'^\[(.+)\](?::\d{2,5})?$', netloc)
+++            if host_match:
+++                potential_ip = host_match.groups()[0]
+++                try:
+++                    validate_ipv6_address(potential_ip)
+++                except ValidationError:
+++                    raise ValidationError(self.message, code=self.code)
+++
+++            # The maximum length of a full host name is 253 characters per RFC 1034
+++            # section 3.1. It's defined to be 255 bytes or less, but this includes
+++            # one byte for the length of the name and one byte for the trailing dot
+++            # that's used to indicate absolute names in DNS.
+++            if len(netloc) > 253:
+++                raise ValidationError(self.message, code=self.code)

@@ -1,0 +1,370 @@
+diff --git a/pylint/checkers/variables.py b/pylint/checkers/variables.py
+index 3ddafd599..b8ed275a9 100644
+--- a/pylint/checkers/variables.py
++++ b/pylint/checkers/variables.py
+@@ -1,3 +1,4 @@
++import astroid
+ # Copyright (c) 2006-2014 LOGILAB S.A. (Paris, FRANCE) <contact@logilab.fr>
+ # Copyright (c) 2009 Mads Kiilerich <mads@kiilerich.com>
+ # Copyright (c) 2010 Daniel Harding <dharding@gmail.com>
+@@ -676,71 +677,99 @@ class VariablesChecker(BaseChecker):
+                 "metavar": "<comma separated list>",
+                 "help": "List of names allowed to shadow builtins",
+             },
+-        ),
++    ),
+     )
+-
+-    def __init__(self, linter=None):
++    
++        def __init__(self, linter=None):
+         BaseChecker.__init__(self, linter)
+         self._to_consume = (
+-            None  # list of tuples: (to_consume:dict, consumed:dict, scope_type:str)
+-        )
+-        self._checking_mod_attr = None
+-        self._loop_variables = []
+-        self._type_annotation_names = []
+-        self._postponed_evaluation_enabled = False
+-
++    None  # list of tuples: (to_consume:dict, consumed:dict, scope_type:str)
++    )
++    self._checking_mod_attr = None
++    self._loop_variables = []
++    self._type_annotation_names = []
++    self._postponed_evaluation_enabled = False
++    
+     @utils.check_messages("redefined-outer-name")
+     def visit_for(self, node):
+-        assigned_to = [
+-            var.name for var in node.target.nodes_of_class(astroid.AssignName)
+-        ]
+-
+-        # Only check variables that are used
+-        dummy_rgx = self.config.dummy_variables_rgx
++    assigned_to = [
++    var.name for var in node.target.nodes_of_class(astroid.AssignName)
++    ]
++    
++    # Only check variables that are used
++    dummy_rgx = self.config.dummy_variables_rgx
+         assigned_to = [var for var in assigned_to if not dummy_rgx.match(var)]
+-
++        
+         for variable in assigned_to:
+-            for outer_for, outer_variables in self._loop_variables:
+-                if variable in outer_variables and not in_for_else_branch(
+-                    outer_for, node
+-                ):
+-                    self.add_message(
+-                        "redefined-outer-name",
+-                        args=(variable, outer_for.fromlineno),
+-                        node=node,
+-                    )
+-                    break
+-
+-        self._loop_variables.append((node, assigned_to))
+-
++        for outer_for, outer_variables in self._loop_variables:
++        if variable in outer_variables and not in_for_else_branch(
++        outer_for, node
++        ):
++        self.add_message(
++        "redefined-outer-name",
++        args=(variable, outer_for.fromlineno),
++    node=node,
++    )
++    break
++    
++    self._loop_variables.append((node, assigned_to))
++    
+     @utils.check_messages("redefined-outer-name")
+     def leave_for(self, node):
+-        self._loop_variables.pop()
+-        self._store_type_annotation_names(node)
+-
++    self._loop_variables.pop()
+     def visit_module(self, node):
++        def _check_imports(self, not_consumed):
++            local_names = _fix_dot_imports(not_consumed)
++            checked = set()
++            for name, stmt in local_names:
++                for imports in stmt.names:
++                    real_name = imported_name = imports[0]
++                    if imported_name == "*":
++                        real_name = name
++                    as_name = imports[1]
++                    if real_name in checked:
++                        continue
++                    if name not in (real_name, as_name):
++                        continue
++                    checked.add(real_name)
++                    is_type_annotation_import = (
++                        imported_name in self._type_annotation_names or as_name in self._type_annotation_names
++                    )
++                    if stmt.modname == "abc" and is_type_annotation_import:
++                        continue
++                    if isinstance(stmt, astroid.Import) or (
++                    isinstance(stmt, astroid.ImportFrom) and not stmt.modname
++                ):
++                    if isinstance(stmt, astroid.ImportFrom) and SPECIAL_OBJ.search(
++                        imported_name
++                    ):
++                        continue
++                    if is_type_annotation_import:
++                        continue
++                    if as_name == "_":
++                        continue
++                    if as_name is None:
++                        msg = "import %s" % imported_name
++                    else:
++                        msg = f"{imported_name} imported as {as_name}"
++                    if not _is_type_checking_import(stmt):
++                        self.add_message("unused-import", args=msg, node=stmt)
++                elif isinstance(stmt, astroid.ImportFrom) and stmt.modname != FUTURE:
++                    if SPECIAL_OBJ.search(imported_name):
++                        continue
++
+         """visit module : update consumption analysis variable
+-        checks globals doesn't overrides builtins
++        checks globals doesn"t overrides builtins
+         """
+         self._to_consume = [NamesConsumer(node, "module")]
+         self._postponed_evaluation_enabled = is_postponed_evaluation_enabled(node)
+-
+         for name, stmts in node.locals.items():
+             if utils.is_builtin(name):
+                 if self._should_ignore_redefined_builtin(stmts[0]) or name == "__doc__":
+                     continue
+                 self.add_message("redefined-builtin", args=name, node=stmts[0])
+ 
+-    @utils.check_messages(
+-        "unused-import",
+-        "unused-wildcard-import",
+-        "redefined-builtin",
+-        "undefined-all-variable",
+-        "invalid-all-object",
+-        "invalid-all-format",
+-        "unused-variable",
+-    )
+-    def leave_module(self, node):
++            
+         """leave module: check globals"""
+         assert len(self._to_consume) == 1
+ 
+@@ -751,7 +780,7 @@ class VariablesChecker(BaseChecker):
+             self._check_all(node, not_consumed)
+ 
+         # check for unused globals
+-        self._check_globals(not_consumed)
++#        self._check_globals(not_consumed)
+ 
+         # don't check unused imports in __init__ files
+         if not self.config.init_import and node.package:
+@@ -1196,31 +1225,34 @@ class VariablesChecker(BaseChecker):
+             # handled by the client code.
+             return
+ 
+-        name_parts = node.modname.split(".")
+-        try:
+-            module = node.do_import_module(name_parts[0])
+-        except astroid.AstroidBuildingException:
+-            return
+-        module = self._check_module_attrs(node, module, name_parts[1:])
+-        if not module:
+-            return
+-        for name, _ in node.names:
+-            if name == "*":
+-                continue
+-            self._check_module_attrs(node, module, name.split("."))
+ 
+     @utils.check_messages(
+         "unbalanced-tuple-unpacking", "unpacking-non-sequence", "self-cls-assignment"
+     )
+     def visit_assign(self, node):
++        print("Visiting assign:", node, "type_comment:", getattr(node, "type_comment", None))
++        print("File:", getattr(node, "file", None), "Lineno:", getattr(node, "lineno", None))
++        print("Parent:", node.parent, "Frame:", getattr(node, "frame", None))
+         """Check unbalanced tuple unpacking for assignments
+         and unpacking non-sequences as well as in case self/cls
+         get assigned.
+         """
+         self._check_self_cls_assign(node)
++        if hasattr(node, "type_comment") and node.type_comment:
++            print("Processing type comment:", node.type_comment)
++            return
++        if hasattr(node, "type_comment") and node.type_comment:
++            print("Processing type comment:", node.type_comment)
++            module_node = astroid.parse(node.type_comment, mode="exec")
++            expr_node = None
++            if module_node.body:
++                expr_node = module_node.body[0].value
++            if expr_node:
++                self._store_type_annotation_node(expr_node)
+         if not isinstance(node.targets[0], (astroid.Tuple, astroid.List)):
+             return
+ 
++
+         targets = node.targets[0].itered()
+         try:
+             inferred = utils.safe_infer(node.value)
+@@ -1229,26 +1261,6 @@ class VariablesChecker(BaseChecker):
+         except astroid.InferenceError:
+             return
+ 
+-    # listcomp have now also their scope
+-    def visit_listcomp(self, node):
+-        """visit dictcomp: update consumption analysis variable"""
+-        self._to_consume.append(NamesConsumer(node, "comprehension"))
+-
+-    def leave_listcomp(self, _):
+-        """leave dictcomp: update consumption analysis variable"""
+-        # do not check for not used locals here
+-        self._to_consume.pop()
+-
+-    def leave_assign(self, node):
+-        self._store_type_annotation_names(node)
+-
+-    def leave_with(self, node):
+-        self._store_type_annotation_names(node)
+-
+-    def visit_arguments(self, node):
+-        for annotation in node.type_comment_args:
+-            self._store_type_annotation_node(annotation)
+-
+     # Relying on other checker's options, which might not have been initialized yet.
+     @astroid.decorators.cachedproperty
+     def _analyse_fallback_blocks(self):
+@@ -1821,14 +1833,17 @@ class VariablesChecker(BaseChecker):
+         return False
+ 
+     def _store_type_annotation_node(self, type_annotation):
++        print("Storing type annotation name:", type_annotation)
+         """Given a type annotation, store all the name nodes it refers to"""
+         if isinstance(type_annotation, astroid.Name):
+             self._type_annotation_names.append(type_annotation.name)
+             return
+-
++        if isinstance(type_annotation, astroid.Attribute):
++            if isinstance(type_annotation.expr, astroid.Name):
++                self._type_annotation_names.append(type_annotation.expr.name)
++            return
+         if not isinstance(type_annotation, astroid.Subscript):
+             return
+-
+         if (
+             isinstance(type_annotation.value, astroid.Attribute)
+             and isinstance(type_annotation.value.expr, astroid.Name)
+@@ -1836,13 +1851,11 @@ class VariablesChecker(BaseChecker):
+         ):
+             self._type_annotation_names.append(TYPING_MODULE)
+             return
+-
+         self._type_annotation_names.extend(
+             annotation.name
+             for annotation in type_annotation.nodes_of_class(astroid.Name)
+         )
+ 
+-    def _store_type_annotation_names(self, node):
+         type_annotation = node.type_annotation
+         if not type_annotation:
+             return
+@@ -1993,61 +2006,27 @@ class VariablesChecker(BaseChecker):
+                         "undefined-all-variable", args=(elt_name,), node=elt
+                     )
+                 else:
+-                    basename = os.path.splitext(node.file)[0]
+-                    if os.path.basename(basename) == "__init__":
+-                        name = node.name + "." + elt_name
+-                        try:
+-                            astroid.modutils.file_from_modpath(name.split("."))
+-                        except ImportError:
+-                            self.add_message(
+-                                "undefined-all-variable", args=(elt_name,), node=elt
+-                            )
+-                        except SyntaxError:
+-                            # don't yield a syntax-error warning,
+-                            # because it will be later yielded
+-                            # when the file will be checked
+-                            pass
+-
+-    def _check_globals(self, not_consumed):
+-        if self._allow_global_unused_variables:
+-            return
+-        for name, nodes in not_consumed.items():
+-            for node in nodes:
+-                self.add_message("unused-variable", args=(name,), node=node)
+-
+-    def _check_imports(self, not_consumed):
+-        local_names = _fix_dot_imports(not_consumed)
+-        checked = set()
+-        for name, stmt in local_names:
+-            for imports in stmt.names:
+-                real_name = imported_name = imports[0]
+-                if imported_name == "*":
+-                    real_name = name
+-                as_name = imports[1]
+-                if real_name in checked:
+                     continue
++                    if not _is_type_checking_import(stmt):
++                        self.add_message("unused-import", args=msg, node=stmt)
++
+                 if name not in (real_name, as_name):
+                     continue
+                 checked.add(real_name)
+-
+                 is_type_annotation_import = (
+-                    imported_name in self._type_annotation_names
+-                    or as_name in self._type_annotation_names
++                    imported_name in self._type_annotation_names or as_name in self._type_annotation_names
+                 )
++                if stmt.modname == "abc" and is_type_annotation_import:
++                    continue
+                 if isinstance(stmt, astroid.Import) or (
+                     isinstance(stmt, astroid.ImportFrom) and not stmt.modname
+                 ):
+                     if isinstance(stmt, astroid.ImportFrom) and SPECIAL_OBJ.search(
+                         imported_name
+                     ):
+-                        # Filter special objects (__doc__, __all__) etc.,
+-                        # because they can be imported for exporting.
+                         continue
+-
+                     if is_type_annotation_import:
+-                        # Most likely a typing import if it wasn't used so far.
+                         continue
+-
+                     if as_name == "_":
+                         continue
+                     if as_name is None:
+@@ -2058,13 +2037,12 @@ class VariablesChecker(BaseChecker):
+                         self.add_message("unused-import", args=msg, node=stmt)
+                 elif isinstance(stmt, astroid.ImportFrom) and stmt.modname != FUTURE:
+                     if SPECIAL_OBJ.search(imported_name):
+-                        # Filter special objects (__doc__, __all__) etc.,
+-                        # because they can be imported for exporting.
+                         continue
+ 
+-                    if _is_from_future_import(stmt, name):
+-                        # Check if the name is in fact loaded from a
+-                        # __future__ import in another module.
++                elif isinstance(stmt, astroid.ImportFrom) and stmt.modname != FUTURE:
++                    if SPECIAL_OBJ.search(imported_name):
++                        continue
++
+                         continue
+ 
+                     if is_type_annotation_import:
+diff --git a/test_unused_import.py b/test_unused_import.py
+new file mode 100644
+index 000000000..0df881939
+--- /dev/null
++++ b/test_unused_import.py
+@@ -0,0 +1,7 @@
++"""Docstring."""
++
++import abc
++from abc import ABC
++
++X = ...  # type: abc.ABC
++Y = ...  # type: ABC

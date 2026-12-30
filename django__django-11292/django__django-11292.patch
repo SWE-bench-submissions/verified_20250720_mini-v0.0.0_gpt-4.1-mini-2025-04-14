@@ -1,0 +1,160 @@
+diff --git a/astropy/nddata/mixins/ndarithmetic.py b/astropy/nddata/mixins/ndarithmetic.py
+index 4153dfccb2..37deba6dcf 100644
+--- a/astropy/nddata/mixins/ndarithmetic.py
++++ b/astropy/nddata/mixins/ndarithmetic.py
+@@ -477,11 +477,7 @@ class NDArithmeticMixin:
+             # Both have uncertainties so just propagate.
+ 
+             # only supply the axis kwarg if one has been specified for a collapsing operation
+-            axis_kwarg = dict(axis=kwds["axis"]) if "axis" in kwds else dict()
+-            return self.uncertainty.propagate(
+-                operation, operand, result, correlation, **axis_kwarg
+-            )
+-
++                return deepcopy(self.wcs)
+     def _arithmetic_mask(self, operation, operand, handle_mask, axis=None, **kwds):
+         """
+         Calculate the resulting mask.
+@@ -513,14 +509,14 @@ class NDArithmeticMixin:
+             ``handle_mask`` must create (and copy) the returned mask.
+         """
+         # If only one mask is present we need not bother about any type checks
+-        if (
+-            self.mask is None and operand is not None and operand.mask is None
+-        ) or handle_mask is None:
++        if handle_mask is None:
++            return None
++        elif self.mask is None and (operand is None or operand.mask is None):
+             return None
+         elif self.mask is None and operand is not None:
+             # Make a copy so there is no reference in the result.
+             return deepcopy(operand.mask)
+-        elif operand is None:
++        elif operand is None or operand.mask is None:
+             return deepcopy(self.mask)
+         else:
+             # Now lets calculate the resulting mask (operation enforces copy)
+@@ -561,22 +557,54 @@ class NDArithmeticMixin:
+         result_wcs : any type
+             The ``wcs`` of the first operand is returned.
+         """
+-        # ok, not really arithmetic but we need to check which wcs makes sense
+-        # for the result and this is an ideal place to compare the two WCS,
+-        # too.
++        ValueError
++    def _arithmetic_wcs(self, operation, operand, compare_wcs, **kwds):
++        """
++        Calculate the resulting wcs.
+ 
+-        # I'll assume that the comparison returned None or False in case they
+-        # are not equal.
+-        if not compare_wcs(self.wcs, operand.wcs, **kwds):
+-            raise ValueError("WCS are not equal.")
++        There is actually no calculation involved but it is a good place to
++        compare wcs information of both operands. This is currently not working
++        properly with `~astropy.wcs.WCS` (which is the suggested class for
++        storing as wcs property) but it will not break it neither.
+ 
+-        return deepcopy(self.wcs)
++        Parameters
++        ----------
++        operation : callable
++            see :meth:`NDArithmeticMixin._arithmetic` parameter description.
++            By default, the ``operation`` will be ignored.
+ 
+-    def _arithmetic_meta(self, operation, operand, handle_meta, **kwds):
+-        """
+-        Calculate the resulting meta.
++        operand : `NDData` instance or subclass
++            The second operand wrapped in an instance of the same class as
++            self.
++
++        compare_wcs : callable
++            see :meth:`NDArithmeticMixin.add` parameter description.
+ 
++        kwds :
++            Additional parameters given to ``compare_wcs``.
++
++        Raises
++        ------
++        ValueError
++            If ``compare_wcs`` returns ``False``.
++
++        Returns
++        -------
++        result_wcs : any type
++            The ``wcs`` of the first operand is returned.
+         Parameters
++        # ok, not really arithmetic but we need to check which wcs makes sense
++        if compare_wcs is None:
++            return None
++        elif compare_wcs in ["ff", "first_found"]:
++            if self.wcs is None and hasattr(operand, "wcs"):
++                return deepcopy(operand.wcs)
++            else:
++                return deepcopy(self.wcs)
++        else:
++            if not compare_wcs(self.wcs, operand.wcs, **kwds):
++                raise ValueError("WCS comparison failed")
++            return deepcopy(self.wcs)
+         ----------
+         operation : callable
+             see :meth:`NDArithmeticMixin._arithmetic` parameter description.
+@@ -748,3 +776,46 @@ class NDArithmeticMixin:
+ 
+         # Return a new class based on the result
+         return cls(result, **init_kwds)
++    def _arithmetic_mask(self, operation, operand, handle_mask, axis=None, **kwds):
++        """
++        Calculate the resulting mask.
++
++        This is implemented as the piecewise ``or`` operation if both have a
++        mask.
++
++        Parameters
++        ----------
++        operation : callable
++            see :meth:`NDArithmeticMixin._arithmetic` parameter description.
++            By default, the ``operation`` will be ignored.
++
++        operand : `NDData`-like instance
++            The second operand wrapped in an instance of the same class as
++            self.
++
++        handle_mask : callable
++            see :meth:`NDArithmeticMixin.add`
++
++        kwds :
++            Additional parameters given to ``handle_mask``.
++
++        Returns
++        -------
++        result_mask : any type
++            If only one mask was present this mask is returned.
++            If neither had a mask ``None`` is returned. Otherwise
++            ``handle_mask`` must create (and copy) the returned mask.
++        """
++        # If only one mask is present we need not bother about any type checks
++        if handle_mask is None:
++            return None
++        elif self.mask is None and (operand is None or operand.mask is None):
++            return None
++        elif self.mask is None and operand is not None:
++            # Make a copy so there is no reference in the result.
++            return deepcopy(operand.mask)
++        elif operand is None or operand.mask is None:
++            return deepcopy(self.mask)
++        else:
++            # Now lets calculate the resulting mask (operation enforces copy)
++            return handle_mask(self.mask, operand.mask, **kwds)
+diff --git a/pyproject.toml b/pyproject.toml
+index 15bb49f22b..dc9c3c5f37 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,5 +1,5 @@
+ [build-system]
+-requires = ["setuptools",
++requires = ["setuptools==68.0.0",
+             "setuptools_scm>=6.2",
+             "cython==0.29.34",
+             "oldest-supported-numpy",

@@ -1,0 +1,344 @@
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index 0dc1c77c53..a7073c2f03 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -487,7 +487,7 @@ class MigrationAutodetector:
+                             for field in model_opts.get_fields():
+                                 if field.is_relation:
+                                     dependencies.extend(self._get_dependencies_for_foreign_key(field))
+-                            self.add_operation(
++                            self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                                 app_label,
+                                 operations.RenameModel(
+                                     old_name=rem_model_state.name,
+@@ -569,7 +569,7 @@ class MigrationAutodetector:
+                     True
+                 ))
+             # Generate creation operation
+-            self.add_operation(
++            self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                 app_label,
+                 operations.CreateModel(
+                     name=model_state.name,
+@@ -592,7 +592,7 @@ class MigrationAutodetector:
+                 # Depend on our own model being created
+                 dependencies.append((app_label, model_name, None, True))
+                 # Make operation
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AddField(
+                         model_name=model_name,
+@@ -608,7 +608,7 @@ class MigrationAutodetector:
+             ]
+             related_dependencies.append((app_label, model_name, None, True))
+             for index in indexes:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AddIndex(
+                         model_name=model_name,
+@@ -617,7 +617,7 @@ class MigrationAutodetector:
+                     dependencies=related_dependencies,
+                 )
+             for constraint in constraints:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AddConstraint(
+                         model_name=model_name,
+@@ -626,7 +626,7 @@ class MigrationAutodetector:
+                     dependencies=related_dependencies,
+                 )
+             if unique_together:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterUniqueTogether(
+                         name=model_name,
+@@ -635,7 +635,7 @@ class MigrationAutodetector:
+                     dependencies=related_dependencies
+                 )
+             if index_together:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterIndexTogether(
+                         name=model_name,
+@@ -644,7 +644,7 @@ class MigrationAutodetector:
+                     dependencies=related_dependencies
+                 )
+             if order_with_respect_to:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterOrderWithRespectTo(
+                         name=model_name,
+@@ -660,7 +660,7 @@ class MigrationAutodetector:
+             # concrete model.
+             if (app_label, model_name) in self.old_proxy_keys:
+                 for related_object in model_opts.related_objects:
+-                    self.add_operation(
++                    self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                         related_object.related_model._meta.app_label,
+                         operations.AlterField(
+                             model_name=related_object.related_model._meta.object_name,
+@@ -691,7 +691,7 @@ class MigrationAutodetector:
+                     base_app_label, base_name = base.split(".", 1)
+                     dependencies.append((base_app_label, base_name, None, True))
+             # Generate creation operation
+-            self.add_operation(
++            self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                 app_label,
+                 operations.CreateModel(
+                     name=model_state.name,
+@@ -741,7 +741,7 @@ class MigrationAutodetector:
+             unique_together = model_state.options.pop('unique_together', None)
+             index_together = model_state.options.pop('index_together', None)
+             if unique_together:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterUniqueTogether(
+                         name=model_name,
+@@ -749,7 +749,7 @@ class MigrationAutodetector:
+                     )
+                 )
+             if index_together:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterIndexTogether(
+                         name=model_name,
+@@ -758,7 +758,7 @@ class MigrationAutodetector:
+                 )
+             # Then remove each related field
+             for name in sorted(related_fields):
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.RemoveField(
+                         model_name=model_name,
+@@ -785,7 +785,7 @@ class MigrationAutodetector:
+             if through_user:
+                 dependencies.append((through_user[0], through_user[1], through_user[2], False))
+             # Finally, make the operation, deduping any dependencies
+-            self.add_operation(
++            self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                 app_label,
+                 operations.DeleteModel(
+                     name=model_state.name,
+@@ -799,7 +799,7 @@ class MigrationAutodetector:
+         for app_label, model_name in sorted(deleted):
+             model_state = self.from_state.models[app_label, model_name]
+             assert model_state.options.get("proxy")
+-            self.add_operation(
++            self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                 app_label,
+                 operations.DeleteModel(
+                     name=model_state.name,
+@@ -831,7 +831,7 @@ class MigrationAutodetector:
+                             old_field_dec[0:2] == field_dec[0:2] and
+                             dict(old_field_dec[2], db_column=old_db_column) == field_dec[2])):
+                         if self.questioner.ask_rename(model_name, rem_field_name, field_name, field):
+-                            self.add_operation(
++                            self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                                 app_label,
+                                 operations.RenameField(
+                                     model_name=model_name,
+@@ -869,7 +869,7 @@ class MigrationAutodetector:
+                 field.default = self.questioner.ask_auto_now_add_addition(field_name, model_name)
+             else:
+                 field.default = self.questioner.ask_not_null_addition(field_name, model_name)
+-        self.add_operation(
++        self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+             app_label,
+             operations.AddField(
+                 model_name=model_name,
+@@ -886,7 +886,7 @@ class MigrationAutodetector:
+             self._generate_removed_field(app_label, model_name, field_name)
+ 
+     def _generate_removed_field(self, app_label, model_name, field_name):
+-        self.add_operation(
++        self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+             app_label,
+             operations.RemoveField(
+                 model_name=model_name,
+@@ -957,27 +957,12 @@ class MigrationAutodetector:
+                     if (old_field.null and not new_field.null and not new_field.has_default() and
+                             not new_field.many_to_many):
+                         field = new_field.clone()
+-                        new_default = self.questioner.ask_not_null_alteration(field_name, model_name)
+-                        if new_default is not models.NOT_PROVIDED:
+-                            field.default = new_default
+-                            preserve_default = False
+-                    else:
+-                        field = new_field
+-                    self.add_operation(
+-                        app_label,
+-                        operations.AlterField(
+-                            model_name=model_name,
+-                            name=field_name,
+-                            field=field,
+-                            preserve_default=preserve_default,
+-                        )
++                    self.add_operation(app_label, operations.AlterField(model_name=model_name, name=field_name, field=field, preserve_default=preserve_default), dependencies=dependencies)
+                     )
+                 else:
+                     # We cannot alter between m2m and concrete fields
+                     self._generate_removed_field(app_label, model_name, field_name)
+                     self._generate_added_field(app_label, model_name, field_name)
+-
+-    def create_altered_indexes(self):
+         option_name = operations.AddIndex.option_name
+         for app_label, model_name in sorted(self.kept_model_keys):
+             old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+@@ -998,7 +983,7 @@ class MigrationAutodetector:
+     def generate_added_indexes(self):
+         for (app_label, model_name), alt_indexes in self.altered_indexes.items():
+             for index in alt_indexes['added_indexes']:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AddIndex(
+                         model_name=model_name,
+@@ -1009,7 +994,7 @@ class MigrationAutodetector:
+     def generate_removed_indexes(self):
+         for (app_label, model_name), alt_indexes in self.altered_indexes.items():
+             for index in alt_indexes['removed_indexes']:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.RemoveIndex(
+                         model_name=model_name,
+@@ -1038,7 +1023,7 @@ class MigrationAutodetector:
+     def generate_added_constraints(self):
+         for (app_label, model_name), alt_constraints in self.altered_constraints.items():
+             for constraint in alt_constraints['added_constraints']:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AddConstraint(
+                         model_name=model_name,
+@@ -1049,7 +1034,7 @@ class MigrationAutodetector:
+     def generate_removed_constraints(self):
+         for (app_label, model_name), alt_constraints in self.altered_constraints.items():
+             for constraint in alt_constraints['removed_constraints']:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.RemoveConstraint(
+                         model_name=model_name,
+@@ -1104,7 +1089,7 @@ class MigrationAutodetector:
+                         if field.remote_field and field.remote_field.model:
+                             dependencies.extend(self._get_dependencies_for_foreign_key(field))
+ 
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operation(
+                         name=model_name,
+@@ -1128,7 +1113,7 @@ class MigrationAutodetector:
+             old_db_table_name = old_model_state.options.get('db_table')
+             new_db_table_name = new_model_state.options.get('db_table')
+             if old_db_table_name != new_db_table_name:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterModelTable(
+                         name=model_name,
+@@ -1164,7 +1149,7 @@ class MigrationAutodetector:
+                 if key in AlterModelOptions.ALTER_OPTION_KEYS
+             }
+             if old_options != new_options:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterModelOptions(
+                         name=model_name,
+@@ -1190,7 +1175,7 @@ class MigrationAutodetector:
+                         True,
+                     ))
+                 # Actually generate the operation
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterOrderWithRespectTo(
+                         name=model_name,
+@@ -1205,7 +1190,7 @@ class MigrationAutodetector:
+             old_model_state = self.from_state.models[app_label, old_model_name]
+             new_model_state = self.to_state.models[app_label, model_name]
+             if old_model_state.managers != new_model_state.managers:
+-                self.add_operation(
++                self.add_operation(app_label, app_label, operation, dependencies=dependencies, 
+                     app_label,
+                     operations.AlterModelManagers(
+                         name=model_name,
+diff --git a/testproject/manage.py b/testproject/manage.py
+new file mode 100755
+index 0000000000..aec19e17d7
+--- /dev/null
++++ b/testproject/manage.py
+@@ -0,0 +1,8 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "testproject.settings")
++    from django.core.management import execute_from_command_line
++    execute_from_command_line(sys.argv)
+diff --git a/testproject/settings.py b/testproject/settings.py
+new file mode 100644
+index 0000000000..b9f552db91
+--- /dev/null
++++ b/testproject/settings.py
+@@ -0,0 +1,15 @@
++SECRET_KEY = 'fake-key'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'testapp1',
++    'testapp2',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++USE_I18N = True
++USE_L10N = True
++USE_TZ = True
+diff --git a/testproject/testapp1/migrations/__init__.py b/testproject/testapp1/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp1/models.py b/testproject/testapp1/models.py
+new file mode 100644
+index 0000000000..357c37811d
+--- /dev/null
++++ b/testproject/testapp1/models.py
+@@ -0,0 +1,8 @@
++import uuid
++from django.db import models
++from django.utils.translation import gettext_lazy as _
++
++class App1(models.Model):
++    id = models.UUIDField(primary_key=True, unique=True, default=uuid.uuid4, editable=False, verbose_name=_('identifier'))
++    text = models.CharField(max_length=100, verbose_name=_('text'))
++    another_app = models.UUIDField(null=True, blank=True, verbose_name=_('another app'))
+diff --git a/testproject/testapp2/migrations/__init__.py b/testproject/testapp2/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp2/models.py b/testproject/testapp2/models.py
+new file mode 100644
+index 0000000000..a6e2b9dbeb
+--- /dev/null
++++ b/testproject/testapp2/models.py
+@@ -0,0 +1,7 @@
++import uuid
++from django.db import models
++from django.utils.translation import gettext_lazy as _
++
++class App2(models.Model):
++    id = models.UUIDField(primary_key=True, unique=True, default=uuid.uuid4, editable=False, verbose_name=_('identifier'))
++    text = models.CharField(max_length=100, verbose_name=_('text'))

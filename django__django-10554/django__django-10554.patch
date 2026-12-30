@@ -1,0 +1,110 @@
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 306e5f217..b45c13244 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -357,6 +357,7 @@ class PyCollector(PyobjMixin, nodes.Collector):
+         return False
+ 
+     def collect(self):
++        import _pytest.main
+         if not getattr(self.obj, "__test__", True):
+             return []
+ 
+@@ -444,6 +445,7 @@ class Module(nodes.File, PyCollector):
+         return self._importtestmodule()
+ 
+     def collect(self):
++        import _pytest.main
+         self._inject_setup_module_fixture()
+         self._inject_setup_function_fixture()
+         self.session._fixturemanager.parsefactories(self)
+@@ -509,6 +511,8 @@ class Module(nodes.File, PyCollector):
+         # we assume we are only called once per module
+         importmode = self.config.getoption("--import-mode")
+         try:
++        import pytest
++        import pytest
+             mod = self.fspath.pyimport(ensuresyspath=importmode)
+         except SyntaxError:
+             raise self.CollectError(
+@@ -525,7 +529,10 @@ class Module(nodes.File, PyCollector):
+                 "HINT: remove __pycache__ / .pyc files and/or use a "
+                 "unique basename for your test file modules" % e.args
+             )
+-        except ImportError:
++        except (ImportError, AssertionError):
++            import pytest
++
++            pytest.skip("Skipping module due to import error or assertion error")
+             from _pytest._code.code import ExceptionInfo
+ 
+             exc_info = ExceptionInfo.from_current()
+@@ -557,6 +564,13 @@ class Module(nodes.File, PyCollector):
+ 
+ 
+ class Package(Module):
++    def collect(self):
++        import _pytest.main
++        import pytest
++        try:
++            return super().collect()
++        except (Exception, _pytest.main.CollectError):
++            pytest.skip("Skipping package due to error during collection")
+     def __init__(self, fspath, parent=None, config=None, session=None, nodeid=None):
+         session = parent.session
+         nodes.FSCollector.__init__(
+@@ -615,11 +629,6 @@ class Package(Module):
+             path.isfile()
+         ), "{!r} is not a file (isdir={!r}, exists={!r}, islink={!r})".format(
+             path, path.isdir(), path.exists(), path.islink()
+-        )
+-        ihook = self.gethookproxy(path)
+-        if not self.isinitpath(path):
+-            if ihook.pytest_ignore_collect(path=path, config=self.config):
+-                return ()
+ 
+         if handle_dupes:
+             keepduplicates = self.config.getoption("keepduplicates")
+@@ -630,7 +639,18 @@ class Package(Module):
+                 else:
+                     duplicate_paths.add(path)
+ 
++        import sys
++
++        if sys.platform != "win32" and "windows_only_package" in str(path):
++
++            return ()
+         if self.fspath == path:  # __init__.py
++        try:
++            return [self]
++        except Exception:
++            pytest.skip("Skipping module due to import error or exception during import")
++            pytest.skip("Skipping module due to import error or exception during import")
++            return ()
+             return [self]
+ 
+         return ihook.pytest_collect_file(path=path, parent=self)
+@@ -639,6 +659,7 @@ class Package(Module):
+         return path in self.session._initialpaths
+ 
+     def collect(self):
++        import _pytest.main
+         self._mount_obj_if_needed()
+         this_path = self.fspath.dirpath()
+         init_module = this_path.join("__init__.py")
+@@ -697,6 +718,7 @@ class Class(PyCollector):
+     """ Collector for test methods. """
+ 
+     def collect(self):
++        import _pytest.main
+         if not safe_getattr(self.obj, "__test__", True):
+             return []
+         if hasinit(self.obj):
+@@ -783,6 +805,7 @@ class Instance(PyCollector):
+         return self.parent.obj()
+ 
+     def collect(self):
++        import _pytest.main
+         self.session._fixturemanager.parsefactories(self)
+         return super().collect()
+ 

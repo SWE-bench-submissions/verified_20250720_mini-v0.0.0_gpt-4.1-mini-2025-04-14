@@ -1,0 +1,203 @@
+diff --git a/fix_doprint.patch b/fix_doprint.patch
+new file mode 100644
+index 0000000000..a82b1645e9
+--- /dev/null
++++ b/fix_doprint.patch
+@@ -0,0 +1,101 @@
++--- sympy/utilities/lambdify.py
+++++ sympy/utilities/lambdify.py
++@@ -1115,20 +1115,32 @@
++-    def doprint(self, funcname, args, expr, *, cses=()):
++-        """
++-        Returns the function definition code as a string.
++-        """
++-        from sympy.core.symbol import Dummy
++-
++-        funcbody = []
++-
++-        if not iterable(args):
++-            args = [args]
++-
++-        argstrs, expr = self._preprocess(args, expr)
++-
++-        # Generate argument unpacking and final argument list
++-        funcargs = []
++-        unpackings = []
++-
++-        for argstr in argstrs:
++-            if iterable(argstr):
++-                funcargs.append(self._argrepr(Dummy()))
++-                unpackings.extend(self._print_unpacking(argstr, funcargs[-1]))
++-            else:
++-                funcargs.append(argstr)
++-
++-        funcsig = 'def {}({}):'.format(funcname, ', '.join(funcargs))
++-
++-        # Wrap input arguments before unpacking
++-        funcbody.extend(self._print_funcargwrapping(funcargs))
++-
++-        funcbody.extend(unpackings)
++-
++-        for s, e in cses:
++-            if e is None:
++-                funcbody.append('del {}'.format(s))
++-            else:
++-                funcbody.append('{} = {}'.format(s, self._exprrepr(e)))
++-
++-        str_expr = _recursive_to_string(self._exprrepr, expr)
++-
++-        if '\n' in str_expr:
++-            str_expr = '({})'.format(str_expr)
++-        funcbody.append('return {}'.format(str_expr))
++-
++-        funclines = [funcsig]
++-        funclines.extend(['    ' + line for line in funcbody])
++-
++-        return '\n'.join(funclines) + '\n'
+++    def doprint(self, funcname, args, expr, *, cses=()):
+++        """
+++        Returns the function definition code as a string.
+++        """
+++        from sympy.core.symbol import Dummy
+++
+++        funcbody = []
+++
+++        if not iterable(args):
+++            args = [args]
+++
+++        argstrs, expr = self._preprocess(args, expr)
+++
+++        # Generate argument unpacking and final argument list
+++        funcargs = []
+++        unpackings = []
+++
+++        for argstr in argstrs:
+++            if iterable(argstr):
+++                funcargs.append(self._argrepr(Dummy()))
+++                unpackings.extend(self._print_unpacking(argstr, funcargs[-1]))
+++            else:
+++                funcargs.append(argstr)
+++
+++        funcsig = 'def {}({}):'.format(funcname, ', '.join(funcargs))
+++
+++        # Wrap input arguments before unpacking
+++        funcbody.extend(self._print_funcargwrapping(funcargs))
+++
+++        funcbody.extend(unpackings)
+++
+++        for s, e in cses:
+++            if e is None:
+++                funcbody.append('del {}'.format(s))
+++            else:
+++                funcbody.append('{} = {}'.format(s, self._exprrepr(e)))
+++
+++        str_expr = _recursive_to_string(self._exprrepr, expr)
+++
+++        # Patch: add trailing comma for single-element tuples
+++        if isinstance(expr, tuple) and len(expr) == 1 and str_expr == f"({self._exprrepr(expr[0])})":
+++            str_expr = f"({self._exprrepr(expr[0])},)"
+++
+++        if '\n' in str_expr:
+++            str_expr = '({})'.format(str_expr)
+++        funcbody.append('return {}'.format(str_expr))
+++
+++        funclines = [funcsig]
+++        funclines.extend(['    ' + line for line in funcbody])
+++
+++        return '\n'.join(funclines) + '\n'
+diff --git a/fix_lambdarepr_tuple.patch b/fix_lambdarepr_tuple.patch
+new file mode 100644
+index 0000000000..ac5ddb63ad
+--- /dev/null
++++ b/fix_lambdarepr_tuple.patch
+@@ -0,0 +1,9 @@
++--- sympy/printing/lambdarepr.py
+++++ sympy/printing/lambdarepr.py
++@@ class LambdaPrinter(PythonCodePrinter):
++-    printmethod = "_lambdacode"
+++    printmethod = "_lambdacode"
+++
+++    def _print_Tuple(self, expr):
+++        from sympy.printing.str import StrPrinter
+++        return StrPrinter._print_tuple(self, expr)
+diff --git a/fix_lambdify_tuple.patch b/fix_lambdify_tuple.patch
+new file mode 100644
+index 0000000000..09af501218
+--- /dev/null
++++ b/fix_lambdify_tuple.patch
+@@ -0,0 +1,12 @@
++--- sympy/utilities/lambdify.py
+++++ sympy/utilities/lambdify.py
++@@ -1149,7 +1149,13 @@
++-        str_expr = _recursive_to_string(self._exprrepr, expr)
+++        str_expr = _recursive_to_string(self._exprrepr, expr)
+++
+++        # Fix for single-element tuple missing trailing comma
+++        if isinstance(expr, tuple) and len(expr) == 1:
+++            inner = self._exprrepr(expr[0])
+++            if str_expr == f"({inner})":
+++                str_expr = f"({inner},)"
++
+diff --git a/sympy/printing/lambdarepr.py b/sympy/printing/lambdarepr.py
+index b9227d8d7a..f39766d01b 100644
+--- a/sympy/printing/lambdarepr.py
++++ b/sympy/printing/lambdarepr.py
+@@ -18,6 +18,26 @@
+ 
+ 
+ class LambdaPrinter(PythonCodePrinter):
++
++    def _print_seq(self, seq, delimiter=", "):
++        if isinstance(seq, tuple) and len(seq) == 1:
++            return "(" + self._print(seq[0]) + ",)"
++        return delimiter.join(self._print(i) for i in seq)
++
++
++    def _print(self, expr):
++        if isinstance(expr, tuple):
++            if len(expr) == 1:
++                return "(" + self._print(expr[0]) + ",)"
++            else:
++                return "(" + ", ".join(self._print(i) for i in expr) + ")"
++        return super()._print(expr)
++
++
++    def _print_Tuple(self, expr):
++        from sympy.printing.str import StrPrinter
++        return StrPrinter._print_tuple(self, expr)
++
+     """
+     This printer converts expressions into strings that can be used by
+     lambdify.
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index da67263b19..6cffec5eb0 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -1150,6 +1150,12 @@ def doprint(self, funcname, args, expr, *, cses=()):
+                 funcbody.append('{} = {}'.format(s, self._exprrepr(e)))
+ 
+         str_expr = _recursive_to_string(self._exprrepr, expr)
++        
++        # Fix for single-element tuple missing trailing comma
++        if isinstance(expr, tuple) and len(expr) == 1:
++            inner = self._exprrepr(expr[0])
++            if str_expr == f"({inner})":
++                str_expr = f"({inner},)"
+ 
+ 
+         if '\n' in str_expr:
+diff --git a/test_lambda_printer.py b/test_lambda_printer.py
+new file mode 100644
+index 0000000000..5db32ee757
+--- /dev/null
++++ b/test_lambda_printer.py
+@@ -0,0 +1,9 @@
++from sympy.printing.lambdarepr import LambdaPrinter
++
++printer = LambdaPrinter()
++
++print("Single element tuple:")
++print(printer.doprint((1,)))
++
++print("Multiple element tuple:")
++print(printer.doprint((1, 2)))

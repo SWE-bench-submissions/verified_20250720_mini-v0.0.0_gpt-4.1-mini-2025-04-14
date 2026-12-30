@@ -1,0 +1,41 @@
+diff --git a/django/forms/models.py b/django/forms/models.py
+index 7effb202e3..3eb9bc5b90 100644
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -564,6 +564,9 @@ def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
+ # ModelFormSets ##############################################################
+ 
+ class BaseModelFormSet(BaseFormSet):
++    can_create = True
++    can_create = True
++
+     """
+     A ``FormSet`` for editing a queryset and/or adding new objects to it.
+     """
+@@ -599,6 +602,8 @@ class BaseModelFormSet(BaseFormSet):
+         return field.to_python
+ 
+     def _construct_form(self, i, **kwargs):
++        if not self.can_create and i >= self.initial_form_count():
++            raise IndexError("New object creation is disallowed in this formset.")
+         pk_required = i < self.initial_form_count()
+         if pk_required:
+             if self.is_bound:
+@@ -812,6 +817,8 @@ class BaseModelFormSet(BaseFormSet):
+         return saved_instances
+ 
+     def save_new_objects(self, commit=True):
++        if not self.can_create:
++            return []
+         self.new_objects = []
+         for form in self.extra_forms:
+             if not form.has_changed():
+@@ -932,6 +939,8 @@ class BaseInlineFormSet(BaseModelFormSet):
+         return super().initial_form_count()
+ 
+     def _construct_form(self, i, **kwargs):
++        if not self.can_create and i >= self.initial_form_count():
++            raise IndexError("New object creation is disallowed in this formset.")
+         form = super()._construct_form(i, **kwargs)
+         if self.save_as_new:
+             mutable = getattr(form.data, '_mutable', None)

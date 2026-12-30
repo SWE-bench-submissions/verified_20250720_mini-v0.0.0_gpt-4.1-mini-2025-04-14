@@ -1,0 +1,114 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 28374272f4..dfe1b8b37b 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -516,18 +516,25 @@ class Field(RegisterLookupMixin):
+     def __eq__(self, other):
+         # Needed for @total_ordering
+         if isinstance(other, Field):
+-            return self.creation_counter == other.creation_counter
++            if self.creation_counter != other.creation_counter:
++                return False
++            # Compare model to avoid equality across different models
++            if getattr(self, "model", None) != getattr(other, "model", None):
++                return False
++            return True
+         return NotImplemented
+ 
+     def __lt__(self, other):
+         # This is needed because bisect does not take a comparison function.
+         if isinstance(other, Field):
+-            return self.creation_counter < other.creation_counter
++            if self.creation_counter != other.creation_counter:
++                return self.creation_counter < other.creation_counter
++            # If creation_counter is equal, order by model to avoid equality collision
++            return str(getattr(self, "model", None)) < str(getattr(other, "model", None))
+         return NotImplemented
+ 
+     def __hash__(self):
+-        return hash(self.creation_counter)
+-
++        return hash((self.creation_counter, getattr(self, "model", None)))
+     def __deepcopy__(self, memodict):
+         # We don't have to deepcopy very much here, since most things are not
+         # intended to be altered after initial creation.
+@@ -539,12 +546,6 @@ class Field(RegisterLookupMixin):
+         memodict[id(self)] = obj
+         return obj
+ 
+-    def __copy__(self):
+-        # We need to avoid hitting __reduce__, so define this
+-        # slightly weird copy construct.
+-        obj = Empty()
+-        obj.__class__ = self.__class__
+-        obj.__dict__ = self.__dict__.copy()
+         return obj
+ 
+     def __reduce__(self):
+diff --git a/field_class_excerpt.py b/field_class_excerpt.py
+new file mode 100644
+index 0000000000..933a455fd4
+--- /dev/null
++++ b/field_class_excerpt.py
+@@ -0,0 +1,61 @@
++            path = path.replace('django.db.models.fields.json', 'django.db.models')
++        elif path.startswith("django.db.models.fields.proxy"):
++            path = path.replace("django.db.models.fields.proxy", "django.db.models")
++        elif path.startswith("django.db.models.fields"):
++            path = path.replace("django.db.models.fields", "django.db.models")
++        # Return basic info - other fields should override this.
++        return (self.name, path, [], keywords)
++
++    def clone(self):
++        """
++        Uses deconstruct() to clone a new copy of this Field.
++        Will not preserve any class attachments/attribute names.
++        """
++        name, path, args, kwargs = self.deconstruct()
++        return self.__class__(*args, **kwargs)
++
++    def __eq__(self, other):
++        # Needed for @total_ordering
++        if isinstance(other, Field):
++            if self.creation_counter != other.creation_counter:
++                return False
++            # Compare model to avoid equality across different models
++            if getattr(self, "model", None) != getattr(other, "model", None):
++                return False
++            return True
++        return NotImplemented
++
++    def __lt__(self, other):
++        # This is needed because bisect does not take a comparison function.
++        if isinstance(other, Field):
++            if self.creation_counter != other.creation_counter:
++                return self.creation_counter < other.creation_counter
++            # If creation_counter is equal, order by model to avoid equality collision
++            return str(getattr(self, "model", None)) < str(getattr(other, "model", None))
++        return NotImplemented
++
++    def __hash__(self):
++        return hash((self.creation_counter, getattr(self, "model", None)))
++
++                obj.remote_field.field = obj
++        memodict[id(self)] = obj
++        return obj
++
++    def __copy__(self):
++        # We need to avoid hitting __reduce__, so define this
++        # slightly weird copy construct.
++        obj = Empty()
++        obj.__class__ = self.__class__
++        obj.__dict__ = self.__dict__.copy()
++        return obj
++
++    def __reduce__(self):
++        """
++        Pickling should return the model._meta.fields instance of the field,
++        not a new copy of that field. So, use the app registry to load the
++        model and then the field back.
++        """
++        if not hasattr(self, 'model'):
++            # Fields are sometimes used without attaching them to models (for
++            # example in aggregation). In this case give back a plain field
++            # instance. The code below will create a new empty instance of

@@ -1,0 +1,84 @@
+diff --git a/django/contrib/contenttypes/management/__init__.py b/django/contrib/contenttypes/management/__init__.py
+index 2b5f688136..563cba2fdf 100644
+--- a/django/contrib/contenttypes/management/__init__.py
++++ b/django/contrib/contenttypes/management/__init__.py
+@@ -24,7 +24,7 @@ class RenameContentType(migrations.RunPython):
+             content_type.model = new_model
+             try:
+                 with transaction.atomic(using=db):
+-                    content_type.save(update_fields={'model'})
++                    content_type.save(using=db, update_fields={'model'})
+             except IntegrityError:
+                 # Gracefully fallback if a stale content type causes a
+                 # conflict as remove_stale_contenttypes will take care of
+diff --git a/testproject/manage.py b/testproject/manage.py
+new file mode 100644
+index 0000000000..aec19e17d7
+--- /dev/null
++++ b/testproject/manage.py
+@@ -0,0 +1,8 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "testproject.settings")
++    from django.core.management import execute_from_command_line
++    execute_from_command_line(sys.argv)
+diff --git a/testproject/testapp/__init__.py b/testproject/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/migrations/0001_initial.py b/testproject/testapp/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..c9bc1c3c95
+--- /dev/null
++++ b/testproject/testapp/migrations/0001_initial.py
+@@ -0,0 +1,16 @@
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++    initial = True
++
++    dependencies = []
++
++    operations = [
++        migrations.CreateModel(
++            name='OldModel',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=100)),
++            ],
++        ),
++    ]
+diff --git a/testproject/testapp/migrations/0002_rename_model.py b/testproject/testapp/migrations/0002_rename_model.py
+new file mode 100644
+index 0000000000..847fe98b03
+--- /dev/null
++++ b/testproject/testapp/migrations/0002_rename_model.py
+@@ -0,0 +1,13 @@
++from django.db import migrations
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.RenameModel(
++            old_name='OldModel',
++            new_name='NewModel',
++        ),
++    ]
+diff --git a/testproject/testapp/migrations/__init__.py b/testproject/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/models.py b/testproject/testapp/models.py
+new file mode 100644
+index 0000000000..57959f38a6
+--- /dev/null
++++ b/testproject/testapp/models.py
+@@ -0,0 +1,4 @@
++from django.db import models
++
++class OldModel(models.Model):
++    name = models.CharField(max_length=100)

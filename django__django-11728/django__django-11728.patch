@@ -1,0 +1,135 @@
+diff --git a/sympy/combinatorics/permutations.py b/sympy/combinatorics/permutations.py
+index 4ac1c2ef3b..34c3bae470 100644
+--- a/sympy/combinatorics/permutations.py
++++ b/sympy/combinatorics/permutations.py
+@@ -805,18 +805,18 @@ def __new__(cls, *args, **kwargs):
+         appear only once.
+ 
+         Examples
+-        ========
++========
+ 
+-        >>> from sympy.combinatorics.permutations import Permutation
+-        >>> Permutation.print_cyclic = False
++>>> from sympy.combinatorics.permutations import Permutation
++>>> Permutation.print_cyclic = False
+ 
+-        Permutations entered in array-form are left unaltered:
++Permutations entered in array-form are left unaltered:
+ 
+-        >>> Permutation([0, 2, 1])
+-        Permutation([0, 2, 1])
++>>> Permutation([0, 2, 1])
++Permutation([0, 2, 1])
+ 
+-        Permutations entered in cyclic form are converted to array form;
+-        singletons need not be entered, but can be entered to indicate the
++Permutations entered in cyclic form are converted to array form;
++singletons need not be entered, but can be entered to indicate the
+         largest element:
+ 
+         >>> Permutation([[4, 5, 6], [0, 1]])
+@@ -838,7 +838,7 @@ def __new__(cls, *args, **kwargs):
+         singletons and the ``size`` specified so those values can be filled
+         in, otherwise the array form will only extend to the maximum value
+         in the cycles:
+-
++        
+         >>> Permutation([[1, 4], [3, 5, 2]], size=10)
+         Permutation([0, 4, 3, 5, 1, 2], size=10)
+         >>> _.array_form
+@@ -847,29 +847,23 @@ def __new__(cls, *args, **kwargs):
+         size = kwargs.pop('size', None)
+         if size is not None:
+             size = int(size)
+-
++        
+         #a) ()
+         #b) (1) = identity
+         #c) (1, 2) = cycle
+         #d) ([1, 2, 3]) = array form
+         #e) ([[1, 2]]) = cyclic form
+         #f) (Cycle) = conversion to permutation
+-        #g) (Permutation) = adjust size or return copy
++        #g) (Permutation) = adjust size or 
+         ok = True
+         if not args:  # a
+-            return _af_new(list(range(size or 0)))
+         elif len(args) > 1:  # c
+-            return _af_new(Cycle(*args).list(size))
+         if len(args) == 1:
+             a = args[0]
+             if isinstance(a, Perm):  # g
+                 if size is None or size == a.size:
+-                    return a
+-                return Perm(a.array_form, size=size)
+             if isinstance(a, Cycle):  # f
+-                return _af_new(a.list(size))
+             if not is_sequence(a):  # b
+-                return _af_new(list(range(a + 1)))
+             if has_variety(is_sequence(ai) for ai in a):
+                 ok = False
+         else:
+@@ -920,8 +914,21 @@ def __new__(cls, *args, **kwargs):
+             aform.extend(list(range(len(aform), size)))
+         size = len(aform)
+         obj = Basic.__new__(cls, aform)
++        return obj
+         obj._array_form = aform
+         obj._size = size
++    @classmethod
++
++    def _new(cls, perm):
++
++        p = Basic.__new__(cls, perm)
++
++        p._array_form = perm
++
++        p._size = len(perm)
++
++        return p
++
+         return obj
+ 
+     @staticmethod
+diff --git a/test_subclass.py b/test_subclass.py
+new file mode 100644
+index 0000000000..f681b93aee
+--- /dev/null
++++ b/test_subclass.py
+@@ -0,0 +1,7 @@
++from sympy.combinatorics.permutations import Permutation
++
++class MyPermutation(Permutation):
++    pass
++
++p = MyPermutation([0, 2, 1])
++print(type(p))
+diff --git a/test_subclass_direct.py b/test_subclass_direct.py
+new file mode 100644
+index 0000000000..f089b2aaa1
+--- /dev/null
++++ b/test_subclass_direct.py
+@@ -0,0 +1,9 @@
++import sys
++sys.path.insert(0, './sympy/combinatorics')
++from permutations import Permutation
++
++class MyPermutation(Permutation):
++    pass
++
++p = MyPermutation([0, 2, 1])
++print(type(p))
+diff --git a/test_subclass_minimal.py b/test_subclass_minimal.py
+new file mode 100644
+index 0000000000..f681b93aee
+--- /dev/null
++++ b/test_subclass_minimal.py
+@@ -0,0 +1,7 @@
++from sympy.combinatorics.permutations import Permutation
++
++class MyPermutation(Permutation):
++    pass
++
++p = MyPermutation([0, 2, 1])
++print(type(p))

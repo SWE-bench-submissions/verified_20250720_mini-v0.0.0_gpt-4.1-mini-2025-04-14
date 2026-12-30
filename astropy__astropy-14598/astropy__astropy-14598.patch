@@ -1,0 +1,174 @@
+diff --git a/src/_pytest/pastebin.py b/src/_pytest/pastebin.py
+index 41576a615..3528ec54e 100644
+--- a/src/_pytest/pastebin.py
++++ b/src/_pytest/pastebin.py
+@@ -60,55 +60,135 @@ def pytest_unconfigure(config):
+         tr.write_sep("=", "Sending information to Paste Service")
+         pastebinurl = create_new_paste(sessionlog)
+         tr.write_line("pastebin session-log: %s\n" % pastebinurl)
++
++
++    pass
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
+ 
+ 
+ def create_new_paste(contents):
+     """
+-    Creates a new paste using bpaste.net service.
++    Creates a new paste using bpa.st service.
+ 
+-    :contents: paste contents as utf-8 encoded bytes
++    :contents: paste contents as utf-8 encoded bytes or str
+     :returns: url to the pasted contents
+     """
+     import re
++    import sys
++    import urllib.error
+ 
+     if sys.version_info < (3, 0):
+-        from urllib import urlopen, urlencode
++        from urllib import urlopen, Request, urlencode, build_opener, HTTPCookieProcessor, HTTPRedirectHandler
++        import cookielib
++        cookie_jar = cookielib.CookieJar()
++        opener = build_opener(HTTPCookieProcessor(cookie_jar), HTTPRedirectHandler())
+     else:
+-        from urllib.request import urlopen
++        from urllib.request import urlopen, Request, build_opener, HTTPCookieProcessor, HTTPRedirectHandler
+         from urllib.parse import urlencode
++        from http.cookiejar import CookieJar
++        cookie_jar = CookieJar()
++        opener = build_opener(HTTPCookieProcessor(cookie_jar), HTTPRedirectHandler())
++
++    if isinstance(contents, bytes):
++        contents = contents.decode("utf-8")
++
++    main_url = "https://bpa.st"
++    post_url = "https://bpa.st/create"
++    main_response = opener.open(main_url).read().decode("utf-8")
++    xsrf_token = re.search(r'name="_xsrf" value="([^"]+)"', main_response).group(1)
+ 
+     params = {
+         "code": contents,
+-        "lexer": "python3" if sys.version_info[0] >= 3 else "python",
+-        "expiry": "1week",
++        "lexer": "text",
++        "long": "on",
++        "_xsrf": xsrf_token,
++    }
++
++    data = urlencode(params).encode("ascii")
++    headers = {
++        "Content-Type": "application/x-www-form-urlencoded",
++        "Referer": main_url,
++        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.96 Safari/537.36",
++        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+     }
+-    url = "https://bpaste.net"
+-    response = urlopen(url, data=urlencode(params).encode("ascii")).read()
+-    m = re.search(r'href="/raw/(\w+)"', response.decode("utf-8"))
++    req = Request(post_url, data=data, headers=headers)
++    try:
++        response = opener.open(req)
++        content = response.read().decode("utf-8")
++    except urllib.error.HTTPError as e:
++        print("HTTPError:", e.code, e.reason, e.geturl())
++        raise
++
++    m = re.search(r'href="/raw/(\\w+)"', content)
+     if m:
+-        return "%s/show/%s" % (url, m.group(1))
++        return "%s/show/%s" % (main_url, m.group(1))
+     else:
+-        return "bad response: " + response
+-
+-
+-def pytest_terminal_summary(terminalreporter):
+-    import _pytest.config
+-
+-    if terminalreporter.config.option.pastebin != "failed":
+-        return
+-    tr = terminalreporter
+-    if "failed" in tr.stats:
+-        terminalreporter.write_sep("=", "Sending information to Paste Service")
+-        for rep in terminalreporter.stats.get("failed"):
+-            try:
+-                msg = rep.longrepr.reprtraceback.reprentries[-1].reprfileloc
+-            except AttributeError:
+-                msg = tr._getfailureheadline(rep)
+-            tw = _pytest.config.create_terminal_writer(
+-                terminalreporter.config, stringio=True
+-            )
+-            rep.toterminal(tw)
+-            s = tw.stringio.getvalue()
+-            assert len(s)
+-            pastebinurl = create_new_paste(s)
+-            tr.write_line("%s --> %s" % (msg, pastebinurl))
++        return "bad response: " + content

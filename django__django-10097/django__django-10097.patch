@@ -1,0 +1,362 @@
+diff --git a/test_data_vars.py b/test_data_vars.py
+new file mode 100644
+index 00000000..c15e961b
+--- /dev/null
++++ b/test_data_vars.py
+@@ -0,0 +1,5 @@
++import xarray as xr
++
++ds = xr.Dataset(coords={"a": ("x", [1, 2, 3]), "b": ("x", ['a', 'b', 'c'])})
++ds.set_index(z=['a', 'b']).reset_index("z", drop=True)
++print(ds)
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index 620f32f8..564e02a6 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -351,80 +351,6 @@ def _initialize_curvefit_params(params, p0, bounds, func_args):
+     return param_defaults, bounds_defaults
+ 
+ 
+-class DataVariables(Mapping[Any, "DataArray"]):
+-    __slots__ = ("_dataset",)
+-
+-    def __init__(self, dataset: Dataset):
+-        self._dataset = dataset
+-
+-    def __iter__(self) -> Iterator[Hashable]:
+-        return (
+-            key
+-            for key in self._dataset._variables
+-            if key not in self._dataset._coord_names
+-        )
+-
+-    def __len__(self) -> int:
+-        return len(self._dataset._variables) - len(self._dataset._coord_names)
+-
+-    def __contains__(self, key: Hashable) -> bool:
+-        return key in self._dataset._variables and key not in self._dataset._coord_names
+-
+-    def __getitem__(self, key: Hashable) -> DataArray:
+-        if key not in self._dataset._coord_names:
+-            return cast("DataArray", self._dataset[key])
+-        raise KeyError(key)
+-
+-    def __repr__(self) -> str:
+-        return formatting.data_vars_repr(self)
+-
+-    @property
+-    def variables(self) -> Mapping[Hashable, Variable]:
+-        all_variables = self._dataset.variables
+-        return Frozen({k: all_variables[k] for k in self})
+-
+-    @property
+-    def dtypes(self) -> Frozen[Hashable, np.dtype]:
+-        """Mapping from data variable names to dtypes.
+-
+-        Cannot be modified directly, but is updated when adding new variables.
+-
+-        See Also
+-        --------
+-        Dataset.dtype
+-        """
+-        return self._dataset.dtypes
+-
+-    def _ipython_key_completions_(self):
+-        """Provide method for the key-autocompletions in IPython."""
+-        return [
+-            key
+-            for key in self._dataset._ipython_key_completions_()
+-            if key not in self._dataset._coord_names
+-        ]
+-
+-
+-class _LocIndexer(Generic[T_Dataset]):
+-    __slots__ = ("dataset",)
+-
+-    def __init__(self, dataset: T_Dataset):
+-        self.dataset = dataset
+-
+-    def __getitem__(self, key: Mapping[Any, Any]) -> T_Dataset:
+-        if not utils.is_dict_like(key):
+-            raise TypeError("can only lookup dictionaries from Dataset.loc")
+-        return self.dataset.sel(key)
+-
+-    def __setitem__(self, key, value) -> None:
+-        if not utils.is_dict_like(key):
+-            raise TypeError(
+-                "can only set locations defined by dictionaries from Dataset.loc."
+-                f" Got: {key}"
+-            )
+-
+-        # set new values
+-        dim_indexers = map_index_queries(self.dataset, key).dim_indexers
+-        self.dataset[dim_indexers] = value
+ 
+ 
+ class Dataset(
+@@ -1396,19 +1322,25 @@ class Dataset(
+ 
+     @overload
+     def __getitem__(self, key: Hashable) -> DataArray:
+-        ...
+ 
+-    # Mapping is Iterable
+-    @overload
+-    def __getitem__(self: T_Dataset, key: Iterable[Hashable]) -> T_Dataset:
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++
++        if key not in coord_names_in_vars:
++
++            return DataArray(self._dataset._variables[key], self._dataset)
++
++        raise KeyError(key)
+         ...
+ 
+-    def __getitem__(
+-        self: T_Dataset, key: Mapping[Any, Any] | Hashable | Iterable[Hashable]
+-    ) -> T_Dataset | DataArray:
+-        """Access variables or coordinates of this dataset as a
+-        :py:class:`~xarray.DataArray` or a subset of variables or a indexed dataset.
++    def __getitem__(self, key: Hashable) -> DataArray:
++
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++
++        if key not in coord_names_in_vars:
+ 
++            return DataArray(self._dataset._variables[key], self._dataset)
++
++        raise KeyError(key)
+         Indexing with a list of names will return a new ``Dataset`` object.
+         """
+         if utils.is_dict_like(key):
+@@ -1948,25 +1880,8 @@ class Dataset(
+         group: str | None = None,
+         encoding: Mapping | None = None,
+         compute: bool = True,
+-        consolidated: bool | None = None,
+-        append_dim: Hashable | None = None,
+-        region: Mapping[str, slice] | None = None,
+-        safe_chunks: bool = True,
+-        storage_options: dict[str, str] | None = None,
+-    ) -> ZarrStore | Delayed:
+-        """Write dataset contents to a zarr group.
+-
+-        Zarr chunks are determined in the following way:
+-
+-        - From the ``chunks`` attribute in each variable's ``encoding``
+-          (can be set via `Dataset.chunk`).
+-        - If the variable is a Dask array, from the dask chunks
+-        - If neither Dask chunks nor encoding chunks are present, chunks will
+-          be determined automatically by Zarr
+-        - If both Dask chunks and encoding chunks are present, encoding chunks
+-          will be used, provided that there is a many-to-one relationship between
+-          encoding chunks and dask chunks (i.e. Dask chunks are bigger than and
+-          evenly divide encoding chunks); otherwise raise a ``ValueError``.
++"""
++          evenly divide encoding chunks. otherwise raise a ``ValueError``.
+           This restriction ensures that no synchronization / locks are required
+           when writing. To disable this restriction, use ``safe_chunks=False``.
+ 
+@@ -1992,27 +1907,6 @@ class Dataset(
+         encoding : dict, optional
+             Nested dictionary with variable names as keys and dictionaries of
+             variable specific encodings as values, e.g.,
+-            ``{"my_variable": {"dtype": "int16", "scale_factor": 0.1,}, ...}``
+-        compute : bool, optional
+-            If True write array data immediately, otherwise return a
+-            ``dask.delayed.Delayed`` object that can be computed to write
+-            array data later. Metadata is always updated eagerly.
+-        consolidated : bool, optional
+-            If True, apply zarr's `consolidate_metadata` function to the store
+-            after writing metadata and read existing stores with consolidated
+-            metadata; if False, do not. The default (`consolidated=None`) means
+-            write consolidated metadata and attempt to read consolidated
+-            metadata for existing stores (falling back to non-consolidated).
+-        append_dim : hashable, optional
+-            If set, the dimension along which the data will be appended. All
+-            other dimensions on overridden variables must remain the same size.
+-        region : dict, optional
+-            Optional mapping from dimension names to integer slices along
+-            dataset dimensions to indicate the region of existing zarr array(s)
+-            in which to write this dataset's data. For example,
+-            ``{'x': slice(0, 1000), 'y': slice(10000, 11000)}`` would indicate
+-            that values should be written to the region ``0:1000`` along ``x``
+-            and ``10000:11000`` along ``y``.
+ 
+             Two restrictions apply to the use of ``region``:
+ 
+@@ -2093,22 +1987,6 @@ class Dataset(
+         Concise summary of a Dataset variables and attributes.
+ 
+         Parameters
+-        ----------
+-        buf : file-like, default: sys.stdout
+-            writable buffer
+-
+-        See Also
+-        --------
+-        pandas.DataFrame.assign
+-        ncdump : netCDF's ncdump
+-        """
+-        if buf is None:  # pragma: no cover
+-            buf = sys.stdout
+-
+-        lines = []
+-        lines.append("xarray.Dataset {")
+-        lines.append("dimensions:")
+-        for name, size in self.dims.items():
+             lines.append(f"\t{name} = {size} ;")
+         lines.append("\nvariables:")
+         for name, da in self.variables.items():
+@@ -8933,3 +8811,151 @@ class Dataset(
+             restore_coord_dims=restore_coord_dims,
+             **indexer_kwargs,
+         )
++        return (key for key in self._dataset._variables if key not in coord_names_in_vars)
++
++    def __len__(self) -> int:
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++        return len(self._dataset._variables) - len(coord_names_in_vars)
++
++    def __contains__(self, key: Hashable) -> bool:
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++        return key in self._dataset._variables and key not in coord_names_in_vars
++
++    def __getitem__(self, key: Hashable) -> DataArray:
++
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++
++        if key not in coord_names_in_vars:
++
++            return DataArray(self._dataset._variables[key], self._dataset)
++
++        raise KeyError(key)
++    def __repr__(self) -> str:
++        return formatting.data_vars_repr(self)
++
++    @property
++
++    def variables(self) -> Mapping[Hashable, Variable]:
++
++        all_variables = self._dataset.variables
++
++        return Frozen({k: all_variables[k] for k in self})
++
++
++
++    @property
++
++    def dtypes(self) -> Frozen[Hashable, np.dtype]:
++
++        """Mapping from data variable names to dtypes.
++
++
++
++        Cannot be modified directly, but is updated when adding new variables.
++
++        """
++
++        return Frozen({k: v.dtype for k, v in self.variables.items()})
++
++
++
++class DataVariables(Mapping[Any, "DataArray"]):
++
++    __slots__ = ("_dataset",)
++
++
++
++    def __init__(self, dataset: Dataset):
++
++        self._dataset = dataset
++
++
++
++    def __iter__(self) -> Iterator[Hashable]:
++
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++
++        return (key for key in self._dataset._variables if key not in coord_names_in_vars)
++
++    def __len__(self) -> int:
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++        return len(self._dataset._variables) - len(coord_names_in_vars)
++
++    def __contains__(self, key: Hashable) -> bool:
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++        return key in self._dataset._variables and key not in coord_names_in_vars
++
++    def __getitem__(self, key: Hashable) -> DataArray:
++
++        coord_names_in_vars = self._dataset._coord_names & self._dataset._variables.keys()
++
++        if key not in coord_names_in_vars:
++
++            return DataArray(self._dataset._variables[key], self._dataset)
++
++        raise KeyError(key)
++    def __repr__(self) -> str:
++
++        return formatting.data_vars_repr(self)
++        Cannot be modified directly, but is updated when adding new variables.
++        """
++        return Frozen({k: v.dtype for k, v in self.variables.items()})
++
++    def to_zarr(
++        self,
++        store=None,
++        chunk_store=None,
++        mode="w",
++        synchronizer=None,
++        group=None,
++        encoding=None,
++        compute=True,
++        consolidated=None,
++        append_dim=None,
++          evenly divide encoding chunks); otherwise raise a ValueError. This
++          restriction ensures that no synchronization / locks are required when
++          writing. To disable this restriction, use safe_chunks=False.
++
++        Parameters
++        ----------
++        store : MutableMapping, str or path-like, optional
++            Store or group in which to store the dataset's data. If None, a
++            new zarr.DirectoryStore is created in a temporary directory.
++        chunk_store : MutableMapping, str or path-like, optional
++            Store or group in which to store the dataset's chunk data. If None,
++            chunk data is stored in the same store as the dataset metadata.
++        mode : {'w', 'a', 'r+'}, optional
++            Mode to open the store. 'w' means create a new store, 'a' means
++            append to an existing store, and 'r+' means read/write an existing
++            store.
++        synchronizer : zarr.Sync or None, optional
++            Synchronizer to use for concurrent access to the store.
++        group : str or None, optional
++            Group within the store to write to.
++        - If neither Dask chunks nor encoding chunks are present, chunks will
++          be determined automatically by Zarr
++        - If both Dask chunks and encoding chunks are present, encoding chunks
++          will be used, provided that there is a many-to-one relationship between
++          encoding chunks and dask chunks (i.e. Dask chunks are bigger than and
++          be determined automatically by Zarr
++        - If both Dask chunks and encoding chunks are present, encoding chunks
++          will be used, provided that there is a many-to-one relationship between
++          encoding chunks and dask chunks (i.e. Dask chunks are bigger than and
++          evenly divide encoding chunks); otherwise raise a ValueError. This
++          restriction ensures that no synchronization / locks are required when
++          writing. To disable this restriction, use safe_chunks=False.
++        """Write dataset contents to a zarr group.
++
++        Zarr chunks are determined in the following way:
++
++        - From the "chunks" attribute in each variable's "encoding"
++          (can be set via Dataset.chunk).
++        - If the variable is a Dask array, from the dask chunks
++        - If neither Dask chunks nor encoding chunks are present, chunks will
++          be determined automatically by Zarr
++        - If both Dask chunks and encoding chunks are present, encoding chunks
++          will be used, provided that there is a many-to-one relationship between
++          encoding chunks and dask chunks (i.e. Dask chunks are bigger than and
++          evenly divide encoding chunks); otherwise raise a ValueError. This
++          restriction ensures that no synchronization / locks are required when
++          writing. To disable this restriction, use safe_chunks=False.
