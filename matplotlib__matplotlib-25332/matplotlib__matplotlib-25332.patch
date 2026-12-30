@@ -1,0 +1,583 @@
+diff --git a/latex_print_mul.patch b/latex_print_mul.patch
+new file mode 100644
+index 0000000000..3fce7de8ba
+--- /dev/null
++++ b/latex_print_mul.patch
+@@ -0,0 +1,167 @@
++--- sympy/printing/latex.py
+++++ sympy/printing/latex.py
++@@ -380,30 +380,56 @@
++-    def _print_Mul(self, expr):
++-        from sympy.core.power import Pow
++-        from sympy.physics.units import Quantity
++-        include_parens = False
++-        if _coeff_isneg(expr):
++-            expr = -expr
++-            tex = "- "
++-            if expr.is_Add:
++-                tex += "("
++-                include_parens = True
++-        else:
++-            tex = ""
++-
++-        from sympy.simplify import fraction
++-        numer, denom = fraction(expr, exact=True)
++-        separator = self._settings['mul_symbol_latex']
++-        numbersep = self._settings['mul_symbol_latex_numbers']
++-
++-        def convert(expr):
++-            if not expr.is_Mul:
++-                return str(self._print(expr))
++-            else:
++-                _tex = last_term_tex = ""
++-
++-                if self.order not in ('old', 'none'):
++-                    args = expr.as_ordered_factors()
++-                else:
++-                    args = list(expr.args)
++-
++-                # If quantities are present append them at the back
++-                args = sorted(args, key=lambda x: isinstance(x, Quantity) or
++-                             (isinstance(x, Pow) and isinstance(x.base, Quantity)))
++-
++-                for i, term in enumerate(args):
++-                    term_tex = self._print(term)
++-
++-                    if self._needs_mul_brackets(term, first=(i == 0),
++-                                                last=(i == len(args) - 1)):
++-                        term_tex = r"\left(%s\right)" % term_tex
++-
++-                    if _between_two_numbers_p[0].search(last_term_tex) and \
++-                            _between_two_numbers_p[1].match(term_tex):
++-                        # between two numbers
++-                        _tex += numbersep
++-                    elif _tex:
++-                        _tex += separator
++-
++-                    _tex += term_tex
++-                    last_term_tex = term_tex
++-                return _tex
++-
++-        if denom is S.One and Pow(1, -1, evaluate=False) not in expr.args:
++-            # use the original expression here, since fraction() may have
++-            # altered it when producing numer and denom
++-            tex += convert(expr)
++-
++-        else:
++-            snumer = convert(numer)
++-            sdenom = convert(denom)
++-            ldenom = len(sdenom.split())
++-            ratio = self._settings['long_frac_ratio']
++-            if self._settings['fold_short_frac'] \
++-                    and ldenom <= 2 and not "^" in sdenom:
++-                # handle short fractions
++-                if self._needs_mul_brackets(numer, last=False):
++-                    tex += r"\left(%s\right) / %s" % (snumer, sdenom)
++-                else:
++-                    tex += r"%s / %s" % (snumer, sdenom)
++-            elif len(snumer.split()) > ratio*ldenom:
++-                # handle long fractions
++-                if self._needs_mul_brackets(numer, last=True):
++-                    tex += r"\frac{1}{%s}%s\left(%s\right)" \
++-                        % (sdenom, separator, snumer)
++-                else:
++-                    tex += r"\frac{1}{%s}%s%s" % (sdenom, separator, snumer)
++-            else:
++-                tex += r"\frac{%s}{%s}" % (snumer, sdenom)
++-        if include_parens:
++-            tex += ")"
++-        return tex
+++    def _print_Mul(self, expr):
+++        from sympy.core.power import Pow
+++        from sympy.physics.units import Quantity
+++        include_parens = False
+++        if _coeff_isneg(expr):
+++            expr = -expr
+++            tex = "- "
+++            if expr.is_Add:
+++                tex += "("
+++                include_parens = True
+++        else:
+++            tex = ""
+++
+++        c, e = expr.as_coeff_Mul()
+++        if c == -1 and e.__class__.__name__ in ("MatMul", "MatrixSymbol"):
+++            return "-" + self._print(e)
+++
+++        from sympy.simplify import fraction
+++        numer, denom = fraction(expr, exact=True)
+++        separator = self._settings['mul_symbol_latex']
+++        numbersep = self._settings['mul_symbol_latex_numbers']
+++
+++        def convert(expr):
+++            if not expr.is_Mul:
+++                return str(self._print(expr))
+++            else:
+++                _tex = last_term_tex = ""
+++
+++                if self.order not in ('old', 'none'):
+++                    args = expr.as_ordered_factors()
+++                else:
+++                    args = list(expr.args)
+++
+++                # If quantities are present append them at the back
+++                args = sorted(args, key=lambda x: isinstance(x, Quantity) or
+++                             (isinstance(x, Pow) and isinstance(x.base, Quantity)))
+++
+++                for i, term in enumerate(args):
+++                    term_tex = self._print(term)
+++
+++                    if self._needs_mul_brackets(term, first=(i == 0),
+++                                                last=(i == len(args) - 1)):
+++                        term_tex = r"\left(%s\right)" % term_tex
+++
+++                    if _between_two_numbers_p[0].search(last_term_tex) and \
+++                            _between_two_numbers_p[1].match(term_tex):
+++                        # between two numbers
+++                        _tex += numbersep
+++                    elif _tex:
+++                        _tex += separator
+++
+++                    _tex += term_tex
+++                    last_term_tex = term_tex
+++                return _tex
+++
+++        if denom is S.One and Pow(1, -1, evaluate=False) not in expr.args:
+++            # use the original expression here, since fraction() may have
+++            # altered it when producing numer and denom
+++            tex += convert(expr)
+++
+++        else:
+++            snumer = convert(numer)
+++            sdenom = convert(denom)
+++            ldenom = len(sdenom.split())
+++            ratio = self._settings['long_frac_ratio']
+++            if self._settings['fold_short_frac'] \
+++                    and ldenom <= 2 and not "^" in sdenom:
+++                # handle short fractions
+++                if self._needs_mul_brackets(numer, last=False):
+++                    tex += r"\left(%s\right) / %s" % (snumer, sdenom)
+++                else:
+++                    tex += r"%s / %s" % (snumer, sdenom)
+++            elif len(snumer.split()) > ratio*ldenom:
+++                # handle long fractions
+++                if self._needs_mul_brackets(numer, last=True):
+++                    tex += r"\frac{1}{%s}%s\left(%s\right)" \
+++                        % (sdenom, separator, snumer)
+++                else:
+++                    tex += r"\frac{1}{%s}%s%s" % (sdenom, separator, snumer)
+++            else:
+++                tex += r"\frac{%s}{%s}" % (snumer, sdenom)
+++        if include_parens:
+++            tex += ")"
+++        return tex
+diff --git a/latex_print_mul_fix.patch b/latex_print_mul_fix.patch
+new file mode 100644
+index 0000000000..3f311f756c
+--- /dev/null
++++ b/latex_print_mul_fix.patch
+@@ -0,0 +1,171 @@
++--- sympy/printing/latex.py
+++++ sympy/printing/latex.py
++@@ -379,37 +379,56 @@
++-    def _print_Mul(self, expr):
++-        from sympy.core.power import Pow
++-        from sympy.physics.units import Quantity
++-        include_parens = False
++-        if _coeff_isneg(expr):
++-            expr = -expr
++-            tex = "- "
++-            if expr.is_Add:
++-                tex += "("
++-                include_parens = True
++-        else:
++-            tex = ""
++-
++-        c, e = expr.as_coeff_Mul()
++-        if c == -1 and e.__class__.__name__ in ("MatMul", "MatrixSymbol"):
++-            return "-" + self._print(e)
++-
++-        from sympy.simplify import fraction
++-        numer, denom = fraction(expr, exact=True)
++-        separator = self._settings['mul_symbol_latex']
++-        numbersep = self._settings['mul_symbol_latex_numbers']
++-
++-        def convert(expr):
++-            if not expr.is_Mul:
++-                return str(self._print(expr))
++-            else:
++-                _tex = last_term_tex = ""
++-
++-                if self.order not in ('old', 'none'):
++-                    args = expr.as_ordered_factors()
++-                else:
++-                    args = list(expr.args)
++-
++-                # If quantities are present append them at the back
++-                args = sorted(args, key=lambda x: isinstance(x, Quantity) or
++-                             (isinstance(x, Pow) and isinstance(x.base, Quantity)))
++-
++-                for i, term in enumerate(args):
++-                    term_tex = self._print(term)
++-
++-                    if self._needs_mul_brackets(term, first=(i == 0),
++-                                                last=(i == len(args) - 1)):
++-                        term_tex = r"\left(%s\right)" % term_tex
++-
++-                    if _between_two_numbers_p[0].search(last_term_tex) and \
++-                            _between_two_numbers_p[1].match(term_tex):
++-                        # between two numbers
++-                        _tex += numbersep
++-                    elif _tex:
++-                        _tex += separator
++-
++-                    _tex += term_tex
++-                    last_term_tex = term_tex
++-                return _tex
++-
++-        if denom is S.One and Pow(1, -1, evaluate=False) not in expr.args:
++-            # use the original expression here, since fraction() may have
++-            # altered it when producing numer and denom
++-            tex += convert(expr)
++-
++-        else:
++-            snumer = convert(numer)
++-            sdenom = convert(denom)
++-            ldenom = len(sdenom.split())
++-            ratio = self._settings['long_frac_ratio']
++-            if self._settings['fold_short_frac'] \
++-                    and ldenom <= 2 and not "^" in sdenom:
++-                # handle short fractions
++-                if self._needs_mul_brackets(numer, last=False):
++-                    tex += r"\left(%s\right) / %s" % (snumer, sdenom)
++-                else:
++-                    tex += r"%s / %s" % (snumer, sdenom)
++-            elif len(snumer.split()) > ratio*ldenom:
++-                # handle long fractions
++-                if self._needs_mul_brackets(numer, last=True):
++-                    tex += r"\frac{1}{%s}%s\left(%s\right)" \
++-                        % (sdenom, separator, snumer)
++-                else:
++-                    tex += r"\frac{1}{%s}%s%s" % (sdenom, separator, snumer)
++-            else:
++-                tex += r"\frac{%s}{%s}" % (snumer, sdenom)
++-        if include_parens:
++-            tex += ")"
++-        return tex
+++    def _print_Mul(self, expr):
+++        from sympy.core.power import Pow
+++        from sympy.physics.units import Quantity
+++        c, e = expr.as_coeff_Mul()
+++        if c == -1 and e.__class__.__name__ in ("MatMul", "MatrixSymbol"):
+++            return "-" + self._print(e)
+++
+++        include_parens = False
+++        if _coeff_isneg(expr):
+++            expr = -expr
+++            tex = "- "
+++            if expr.is_Add:
+++                tex += "("
+++                include_parens = True
+++        else:
+++            tex = ""
+++
+++        from sympy.simplify import fraction
+++        numer, denom = fraction(expr, exact=True)
+++        separator = self._settings['mul_symbol_latex']
+++        numbersep = self._settings['mul_symbol_latex_numbers']
+++
+++        def convert(expr):
+++            if not expr.is_Mul:
+++                return str(self._print(expr))
+++            else:
+++                _tex = last_term_tex = ""
+++
+++                if self.order not in ('old', 'none'):
+++                    args = expr.as_ordered_factors()
+++                else:
+++                    args = list(expr.args)
+++
+++                # If quantities are present append them at the back
+++                args = sorted(args, key=lambda x: isinstance(x, Quantity) or
+++                             (isinstance(x, Pow) and isinstance(x.base, Quantity)))
+++
+++                for i, term in enumerate(args):
+++                    term_tex = self._print(term)
+++
+++                    if self._needs_mul_brackets(term, first=(i == 0),
+++                                                last=(i == len(args) - 1)):
+++                        term_tex = r"\left(%s\right)" % term_tex
+++
+++                    if _between_two_numbers_p[0].search(last_term_tex) and \
+++                            _between_two_numbers_p[1].match(term_tex):
+++                        # between two numbers
+++                        _tex += numbersep
+++                    elif _tex:
+++                        _tex += separator
+++
+++                    _tex += term_tex
+++                    last_term_tex = term_tex
+++                return _tex
+++
+++        if denom is S.One and Pow(1, -1, evaluate=False) not in expr.args:
+++            # use the original expression here, since fraction() may have
+++            # altered it when producing numer and denom
+++            tex += convert(expr)
+++
+++        else:
+++            snumer = convert(numer)
+++            sdenom = convert(denom)
+++            ldenom = len(sdenom.split())
+++            ratio = self._settings['long_frac_ratio']
+++            if self._settings['fold_short_frac'] \
+++                    and ldenom <= 2 and not "^" in sdenom:
+++                # handle short fractions
+++                if self._needs_mul_brackets(numer, last=False):
+++                    tex += r"\left(%s\right) / %s" % (snumer, sdenom)
+++                else:
+++                    tex += r"%s / %s" % (snumer, sdenom)
+++            elif len(snumer.split()) > ratio*ldenom:
+++                # handle long fractions
+++                if self._needs_mul_brackets(numer, last=True):
+++                    tex += r"\frac{1}{%s}%s\left(%s\right)" \
+++                        % (sdenom, separator, snumer)
+++                else:
+++                    tex += r"\frac{1}{%s}%s%s" % (sdenom, separator, snumer)
+++            else:
+++                tex += r"\frac{%s}{%s}" % (snumer, sdenom)
+++        if include_parens:
+++            tex += ")"
+++        return tex
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 8253b2f682..486b7f341c 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -376,6 +376,13 @@ def _print_Divergence(self, expr):
+         vec = expr._expr
+         return r"\nabla\cdot %s" % self.parenthesize(vec, PRECEDENCE['Mul'])
+ 
++
++            return "-" + self._print(e)
++
++
++    if c == -1 and e.__class__.__name__ in ("MatMul", "MatrixSymbol"):
++        return "-" + self._print(e)
++
+     def _print_Dot(self, expr):
+         vec1 = expr._expr1
+         vec2 = expr._expr2
+@@ -386,40 +393,108 @@ def _print_Gradient(self, expr):
+         func = expr._expr
+         return r"\nabla\cdot %s" % self.parenthesize(func, PRECEDENCE['Mul'])
+ 
+-    def _print_Mul(self, expr):
+-        from sympy.core.power import Pow
++        # Fix printing of (-1)*MatMul as -MatMul in latex printer
++
++            return "-" + self._print(e)
++
++        # Fix printing of (-1)*MatrixSymbol as -MatrixSymbol in latex printer
++
+         from sympy.physics.units import Quantity
+-        include_parens = False
++
+         if _coeff_isneg(expr):
+-            expr = -expr
++
+             tex = "- "
+-            if expr.is_Add:
++
+                 tex += "("
+-                include_parens = True
++
+         else:
+-            tex = ""
+ 
+-        from sympy.simplify import fraction
++
++
+         numer, denom = fraction(expr, exact=True)
+-        separator = self._settings['mul_symbol_latex']
++
+         numbersep = self._settings['mul_symbol_latex_numbers']
+ 
+-        def convert(expr):
+             if not expr.is_Mul:
+-                return str(self._print(expr))
++
+             else:
+-                _tex = last_term_tex = ""
+ 
+-                if self.order not in ('old', 'none'):
++
++
+                     args = expr.as_ordered_factors()
+-                else:
++
+                     args = list(expr.args)
+ 
+                 # If quantities are present append them at the back
+-                args = sorted(args, key=lambda x: isinstance(x, Quantity) or
++
+                              (isinstance(x, Pow) and isinstance(x.base, Quantity)))
+ 
+                 for i, term in enumerate(args):
++
++    def _print_Mul(self, expr):
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++        elif c == -1 and e.__class__.__name__ == "MatrixSymbol":
++
++        from sympy.core.power import Pow
++        include_parens = False
++            expr = -expr
++            if expr.is_Add:
++                include_parens = True
++            tex = ""
++        from sympy.simplify import fraction
++        separator = self._settings['mul_symbol_latex']
++        def convert(expr):
++                return str(self._print(expr))
++                _tex = last_term_tex = ""
++                if self.order not in ('old', 'none'):
++                else:
++
++                args = sorted(args, key=lambda x: isinstance(x, Quantity) or
++
+                     term_tex = self._print(term)
+ 
+                     if self._needs_mul_brackets(term, first=(i == 0),
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index db24f4c612..174fd87066 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -1480,6 +1480,18 @@ def pretty_negative(pform, index):
+         return prettyForm.__add__(*pforms)
+ 
+     def _print_Mul(self, product):
++
++        # Fix printing of (-1)*MatMul as -MatMul in pretty printer
++        c, e = product.as_coeff_Mul()
++        if c == -1 and e.__class__.__name__ == "MatMul":
++            return prettyForm._neg(self._print(e))
++        elif c == -1 and e.__class__.__name__ == "MatrixSymbol":
++            return prettyForm._neg(self._print(e))
++
++        # Fix printing of (-1)*MatrixSymbol as -MatrixSymbol in pretty printer
++        c, e = product.as_coeff_Mul()
++        if c == -1 and e.__class__.__name__ == "MatrixSymbol":
++            return prettyForm._neg(self._print(e))
+         from sympy.physics.units import Quantity
+         a = []  # items in the numerator
+         b = []  # items that are in the denominator (if any)
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 0baefe0f7f..5f98ed596f 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -258,6 +258,18 @@ def _print_DeferredVector(self, expr):
+ 
+     def _print_Mul(self, expr):
+ 
++        # Fix printing of (-1)*MatMul as -MatMul in str printer
++        c, e = expr.as_coeff_Mul()
++        if c == -1 and e.__class__.__name__ == "MatMul":
++            return "-" + self._print(e)
++        elif c == -1 and e.__class__.__name__ == "MatrixSymbol":
++            return "-" + self._print(e)
++
++        # Fix printing of (-1)*MatrixSymbol as -MatrixSymbol
++        c, e = expr.as_coeff_Mul()
++        if c == -1 and e.__class__.__name__ == "MatrixSymbol":
++            return "-" + self._print(e)
++
+         prec = precedence(expr)
+ 
+         c, e = expr.as_coeff_Mul()
+@@ -304,6 +316,16 @@ def _print_Mul(self, expr):
+             return sign + '*'.join(a_str) + "/(%s)" % '*'.join(b_str)
+ 
+     def _print_MatMul(self, expr):
++        if expr.args and expr.args[0] == -1:
++            return "-" + "*".join([self.parenthesize(arg, precedence(expr)) for arg in expr.args[1:]])
++        else:
++            return "*".join([self.parenthesize(arg, precedence(expr)) for arg in expr.args])
++
++        # Fix printing of -1 * MatMul as -MatMul in str printer
++        if expr.args and expr.args[0] == -1 and len(expr.args) == 2:
++            return "-" + self.parenthesize(expr.args[1], precedence(expr))
++        else:
++            return "*".join([self.parenthesize(arg, precedence(expr)) for arg in expr.args])
+         return '*'.join([self.parenthesize(arg, precedence(expr))
+             for arg in expr.args])
+ 
+diff --git a/test_matrix_print.py b/test_matrix_print.py
+new file mode 100644
+index 0000000000..1e51e4039f
+--- /dev/null
++++ b/test_matrix_print.py
+@@ -0,0 +1,22 @@
++from sympy import MatrixSymbol, pprint, latex
++
++A = MatrixSymbol('A', 2, 2)
++B = MatrixSymbol('B', 2, 2)
++
++expr = A - A*B - B
++
++print("Expression:", expr)
++print("Terms and their types and args:")
++for term in expr.args:
++    print(term, type(term))
++    if type(term).__name__ == "MatMul":
++        print("Args:", term.args)
++
++print("\nstr printer:")
++print(str(expr))
++
++print("\npretty printer:")
++pprint(expr)
++
++print("\nlatex printer:")
++print(latex(expr))

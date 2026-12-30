@@ -1,0 +1,71 @@
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index 30616c0172..5028990a03 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -883,6 +883,15 @@ class MigrationAutodetector:
+         )
+ 
+     def generate_removed_fields(self):
++        def _get_remove_field_dependencies_for_moved_fields(self, app_label, model_name):
++            """Return a list of dependencies for CreateModel operations when fields are moved."""
++            deps = []
++            for (old_app_label, old_model_name, field_name) in self.old_field_keys - self.new_field_keys:
++                if old_app_label == app_label and old_model_name != model_name:
++                    # Field moved from old_model_name to model_name in app_label
++                    deps.append((old_app_label, old_model_name, field_name, False))
++            return deps
++
+         """Make RemoveField operations."""
+         for app_label, model_name, field_name in sorted(self.old_field_keys - self.new_field_keys):
+             self._generate_removed_field(app_label, model_name, field_name)
+diff --git a/test_migration_order.py b/test_migration_order.py
+new file mode 100644
+index 0000000000..abfe4a179e
+--- /dev/null
++++ b/test_migration_order.py
+@@ -0,0 +1,45 @@
++import os
++import django
++from django.conf import settings
++from django.db import models
++from django.core.management import call_command
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'testapp',
++    ],
++    MIGRATION_MODULES={
++        'testapp': 'testapp.migrations',
++    },
++)
++
++django.setup()
++
++# Create testapp models before change
++class Readable(models.Model):
++    title = models.CharField(max_length=200)
++
++    class Meta:
++        app_label = 'testapp'
++
++# Simulate migration to new state
++class Readable(models.Model):
++    class Meta:
++        app_label = 'testapp'
++
++class Book(Readable):
++    title = models.CharField(max_length=200)
++
++    class Meta:
++        app_label = 'testapp'
++
++# Run makemigrations and migrate
++os.system('python manage.py makemigrations testapp')
++os.system('python manage.py migrate testapp')

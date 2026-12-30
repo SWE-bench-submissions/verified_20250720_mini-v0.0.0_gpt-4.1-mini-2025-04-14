@@ -1,0 +1,107 @@
+diff --git a/django/contrib/admin/helpers.py b/django/contrib/admin/helpers.py
+index dd154f72ee..35108cc359 100644
+--- a/django/contrib/admin/helpers.py
++++ b/django/contrib/admin/helpers.py
+@@ -209,7 +209,7 @@ class AdminReadonlyField:
+             remote_field.model._meta.model_name,
+         )
+         try:
+-            url = reverse(url_name, args=[quote(remote_obj.pk)])
++            url = reverse(url_name, args=[quote(remote_obj.pk)], current_app=self.model_admin.admin_site.name)
+             return format_html('<a href="{}">{}</a>', url, remote_obj)
+         except NoReverseMatch:
+             return str(remote_obj)
+diff --git a/test_custom_admin_readonly_url.py b/test_custom_admin_readonly_url.py
+new file mode 100644
+index 0000000000..c1defc75d1
+--- /dev/null
++++ b/test_custom_admin_readonly_url.py
+@@ -0,0 +1,66 @@
++import django
++
++from django.conf import settings
++
++settings.configure(
++
++    DEBUG=True,
++        
++    SECRET_KEY="test",
++
++    ROOT_URLCONF=__name__,
++
++    MIDDLEWARE=[],
++
++    INSTALLED_APPS=[
++
++        "django.contrib.contenttypes",
++
++        "django.contrib.auth",
++
++        "django.contrib.admin",
++
++        "django.contrib.sessions",
++
++        "testapp",
++
++    ],
++
++    DATABASES={
++
++        "default": {
++
++            "ENGINE": "django.db.backends.sqlite3",
++
++            "NAME": ":memory:",
++
++        }
++
++    },
++
++    TEMPLATES=[{
++
++        "BACKEND": "django.template.backends.django.DjangoTemplates",
++
++        "APP_DIRS": True,
++
++    }],
++
++    USE_I18N=True,
++
++)
++
++django.setup()
++
++
++
++from django.db import models
++
++
++class Author(models.Model):
++
++    name = models.CharField(max_length=100)
++
++    class Meta:
++
++        app_label = "testapp"
+diff --git a/testapp/apps.py b/testapp/apps.py
+new file mode 100644
+index 0000000000..5de0eb198b
+--- /dev/null
++++ b/testapp/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class TestappConfig(AppConfig):
++    name = 'testapp'
+diff --git a/testapp/migrations/__init__.py b/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..d4ca5345dd
+--- /dev/null
++++ b/testapp/migrations/__init__.py
+@@ -0,0 +1,6 @@
++from django.db import migrations
++
++class Migration(migrations.Migration):
++    initial = True
++    dependencies = []
++    operations = []

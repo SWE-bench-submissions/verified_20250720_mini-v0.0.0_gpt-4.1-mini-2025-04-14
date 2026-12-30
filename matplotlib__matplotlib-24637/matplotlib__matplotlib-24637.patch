@@ -1,0 +1,470 @@
+diff --git a/django/db/models/lookups.py b/django/db/models/lookups.py
+index d32c891284..238df329a2 100644
+--- a/django/db/models/lookups.py
++++ b/django/db/models/lookups.py
+@@ -19,8 +19,19 @@ class Lookup:
+     prepare_rhs = True
+     can_use_none_as_rhs = False
+ 
++    def get_prep_lookup(self):
++        from django.utils.functional import SimpleLazyObject
++        rhs = self.rhs
++        if isinstance(rhs, SimpleLazyObject):
++            rhs = rhs._wrapped
++        if hasattr(rhs, "resolve_expression"):
++            return rhs
++        if self.prepare_rhs and hasattr(self.lhs.output_field, "get_prep_value"):
++            return self.lhs.output_field.get_prep_value(rhs)
++        return rhs
++
+     def __init__(self, lhs, rhs):
+-        self.lhs, self.rhs = lhs, rhs
++        self.lhs = lhs
+         self.rhs = self.get_prep_lookup()
+         if hasattr(self.lhs, 'get_bilateral_transforms'):
+             bilateral_transforms = self.lhs.get_bilateral_transforms()
+@@ -41,7 +52,7 @@ class Lookup:
+ 
+     def batch_process_rhs(self, compiler, connection, rhs=None):
+         if rhs is None:
+-            rhs = self.rhs
++            rhs = rhs
+         if self.bilateral_transforms:
+             sqls, sqls_params = [], []
+             for p in rhs:
+@@ -57,25 +68,19 @@ class Lookup:
+         return sqls, sqls_params
+ 
+     def get_source_expressions(self):
+-        if self.rhs_is_direct_value():
++        if rhs_is_direct_value():
+             return [self.lhs]
+-        return [self.lhs, self.rhs]
++        return [self.lhs, rhs]
+ 
+     def set_source_expressions(self, new_exprs):
+         if len(new_exprs) == 1:
+             self.lhs = new_exprs[0]
+         else:
+-            self.lhs, self.rhs = new_exprs
++            self.lhs, rhs = new_exprs
+ 
+-    def get_prep_lookup(self):
+-        if hasattr(self.rhs, 'resolve_expression'):
+-            return self.rhs
+         if self.prepare_rhs and hasattr(self.lhs.output_field, 'get_prep_value'):
+-            return self.lhs.output_field.get_prep_value(self.rhs)
+-        return self.rhs
+-
+-    def get_db_prep_lookup(self, value, connection):
+-        return ('%s', [value])
++            return self.lhs.output_field.get_prep_value(rhs)
++        return rhs
+ 
+     def process_lhs(self, compiler, connection, lhs=None):
+         lhs = lhs or self.lhs
+@@ -84,9 +89,9 @@ class Lookup:
+         return compiler.compile(lhs)
+ 
+     def process_rhs(self, compiler, connection):
+-        value = self.rhs
++        value = rhs
+         if self.bilateral_transforms:
+-            if self.rhs_is_direct_value():
++            if rhs_is_direct_value():
+                 # Do not call get_db_prep_lookup here as the value will be
+                 # transformed before being used for lookup
+                 value = Value(value, output_field=self.lhs.output_field)
+@@ -98,7 +103,7 @@ class Lookup:
+             return self.get_db_prep_lookup(value, connection)
+ 
+     def rhs_is_direct_value(self):
+-        return not hasattr(self.rhs, 'as_sql')
++        return not hasattr(rhs, 'as_sql')
+ 
+     def relabeled_clone(self, relabels):
+         new = copy(self)
+@@ -109,8 +114,8 @@ class Lookup:
+ 
+     def get_group_by_cols(self, alias=None):
+         cols = self.lhs.get_group_by_cols()
+-        if hasattr(self.rhs, 'get_group_by_cols'):
+-            cols.extend(self.rhs.get_group_by_cols())
++        if hasattr(rhs, 'get_group_by_cols'):
++            cols.extend(rhs.get_group_by_cols())
+         return cols
+ 
+     def as_sql(self, compiler, connection):
+@@ -121,7 +126,7 @@ class Lookup:
+         # unless it's wrapped in a CASE WHEN.
+         wrapped = False
+         exprs = []
+-        for expr in (self.lhs, self.rhs):
++        for expr in (self.lhs, rhs):
+             if isinstance(expr, Exists):
+                 expr = Case(When(expr, then=True), default=False, output_field=BooleanField())
+                 wrapped = True
+@@ -131,15 +136,15 @@ class Lookup:
+ 
+     @cached_property
+     def contains_aggregate(self):
+-        return self.lhs.contains_aggregate or getattr(self.rhs, 'contains_aggregate', False)
++        return self.lhs.contains_aggregate or getattr(rhs, 'contains_aggregate', False)
+ 
+     @cached_property
+     def contains_over_clause(self):
+-        return self.lhs.contains_over_clause or getattr(self.rhs, 'contains_over_clause', False)
++        return self.lhs.contains_over_clause or getattr(rhs, 'contains_over_clause', False)
+ 
+     @property
+     def is_summary(self):
+-        return self.lhs.is_summary or getattr(self.rhs, 'is_summary', False)
++        return self.lhs.is_summary or getattr(rhs, 'is_summary', False)
+ 
+ 
+ class Transform(RegisterLookupMixin, Func):
+@@ -188,46 +193,11 @@ class BuiltinLookup(Lookup):
+ class FieldGetDbPrepValueMixin:
+     """
+     Some lookups require Field.get_db_prep_value() to be called on their
+-    inputs.
+-    """
+-    get_db_prep_lookup_value_is_iterable = False
+-
+-    def get_db_prep_lookup(self, value, connection):
+-        # For relational fields, use the 'target_field' attribute of the
+-        # output_field.
+-        field = getattr(self.lhs.output_field, 'target_field', None)
+-        get_db_prep_value = getattr(field, 'get_db_prep_value', None) or self.lhs.output_field.get_db_prep_value
+-        return (
+-            '%s',
+-            [get_db_prep_value(v, connection, prepared=True) for v in value]
+-            if self.get_db_prep_lookup_value_is_iterable else
+-            [get_db_prep_value(value, connection, prepared=True)]
+-        )
+-
+-
+-class FieldGetDbPrepValueIterableMixin(FieldGetDbPrepValueMixin):
+-    """
+-    Some lookups require Field.get_db_prep_value() to be called on each value
+-    in an iterable.
+-    """
+-    get_db_prep_lookup_value_is_iterable = True
+-
+-    def get_prep_lookup(self):
+-        if hasattr(self.rhs, 'resolve_expression'):
+-            return self.rhs
+-        prepared_values = []
+-        for rhs_value in self.rhs:
+-            if hasattr(rhs_value, 'resolve_expression'):
+-                # An expression will be handled by the database but can coexist
+-                # alongside real values.
+-                pass
+-            elif self.prepare_rhs and hasattr(self.lhs.output_field, 'get_prep_value'):
+-                rhs_value = self.lhs.output_field.get_prep_value(rhs_value)
+             prepared_values.append(rhs_value)
+         return prepared_values
+ 
+     def process_rhs(self, compiler, connection):
+-        if self.rhs_is_direct_value():
++        if rhs_is_direct_value():
+             # rhs should be an iterable of values. Use batch_process_rhs()
+             # to prepare/transform those values.
+             return self.batch_process_rhs(compiler, connection)
+@@ -256,6 +226,55 @@ class FieldGetDbPrepValueIterableMixin(FieldGetDbPrepValueMixin):
+         return sql, tuple(params)
+ 
+ 
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
+ class PostgresOperatorLookup(FieldGetDbPrepValueMixin, Lookup):
+     """Lookup defined by operators on PostgreSQL."""
+     postgres_operator = None
+@@ -273,11 +292,11 @@ class Exact(FieldGetDbPrepValueMixin, BuiltinLookup):
+ 
+     def process_rhs(self, compiler, connection):
+         from django.db.models.sql.query import Query
+-        if isinstance(self.rhs, Query):
+-            if self.rhs.has_limit_one():
+-                if not self.rhs.has_select_fields:
+-                    self.rhs.clear_select_clause()
+-                    self.rhs.add_fields(['pk'])
++        if isinstance(rhs, Query):
++            if rhs.has_limit_one():
++                if not rhs.has_select_fields:
++                    rhs.clear_select_clause()
++                    rhs.add_fields(['pk'])
+             else:
+                 raise ValueError(
+                     'The QuerySet value for an exact lookup must be limited to '
+@@ -290,12 +309,12 @@ class Exact(FieldGetDbPrepValueMixin, BuiltinLookup):
+         # turns "boolfield__exact=True" into "WHERE boolean_field" instead of
+         # "WHERE boolean_field = True" when allowed.
+         if (
+-            isinstance(self.rhs, bool) and
++            isinstance(rhs, bool) and
+             getattr(self.lhs, 'conditional', False) and
+             connection.ops.conditional_expression_supported_in_where_clause(self.lhs)
+         ):
+             lhs_sql, params = self.process_lhs(compiler, connection)
+-            template = '%s' if self.rhs else 'NOT %s'
++            template = '%s' if rhs else 'NOT %s'
+             return template % lhs_sql, params
+         return super().as_sql(compiler, connection)
+ 
+@@ -337,14 +356,6 @@ class IntegerFieldFloatRounding:
+     Allow floats to work as query values for IntegerField. Without this, the
+     decimal portion of the float would always be discarded.
+     """
+-    def get_prep_lookup(self):
+-        if isinstance(self.rhs, float):
+-            self.rhs = math.ceil(self.rhs)
+-        return super().get_prep_lookup()
+-
+-
+-@IntegerField.register_lookup
+-class IntegerGreaterThanOrEqual(IntegerFieldFloatRounding, GreaterThanOrEqual):
+     pass
+ 
+ 
+@@ -358,18 +369,18 @@ class In(FieldGetDbPrepValueIterableMixin, BuiltinLookup):
+     lookup_name = 'in'
+ 
+     def process_rhs(self, compiler, connection):
+-        db_rhs = getattr(self.rhs, '_db', None)
++        db_rhs = getattr(rhs, '_db', None)
+         if db_rhs is not None and db_rhs != connection.alias:
+             raise ValueError(
+                 "Subqueries aren't allowed across different databases. Force "
+                 "the inner query to be evaluated using `list(inner_query)`."
+             )
+ 
+-        if self.rhs_is_direct_value():
++        if rhs_is_direct_value():
+             try:
+-                rhs = OrderedSet(self.rhs)
+-            except TypeError:  # Unhashable items in self.rhs
+-                rhs = self.rhs
++                rhs = OrderedSet(rhs)
++            except TypeError:  # Unhashable items in rhs
++                rhs = rhs
+ 
+             if not rhs:
+                 raise EmptyResultSet
+@@ -380,9 +391,9 @@ class In(FieldGetDbPrepValueIterableMixin, BuiltinLookup):
+             placeholder = '(' + ', '.join(sqls) + ')'
+             return (placeholder, sqls_params)
+         else:
+-            if not getattr(self.rhs, 'has_select_fields', True):
+-                self.rhs.clear_select_clause()
+-                self.rhs.add_fields(['pk'])
++            if not getattr(rhs, 'has_select_fields', True):
++                rhs.clear_select_clause()
++                rhs.add_fields(['pk'])
+             return super().process_rhs(compiler, connection)
+ 
+     def get_rhs_op(self, connection, rhs):
+@@ -390,7 +401,7 @@ class In(FieldGetDbPrepValueIterableMixin, BuiltinLookup):
+ 
+     def as_sql(self, compiler, connection):
+         max_in_list_size = connection.ops.max_in_list_size()
+-        if self.rhs_is_direct_value() and max_in_list_size and len(self.rhs) > max_in_list_size:
++        if rhs_is_direct_value() and max_in_list_size and len(rhs) > max_in_list_size:
+             return self.split_parameter_list_as_sql(compiler, connection)
+         return super().as_sql(compiler, connection)
+ 
+@@ -431,7 +442,7 @@ class PatternLookup(BuiltinLookup):
+         # So, for Python values we don't need any special pattern, but for
+         # SQL reference values or SQL transformations we need the correct
+         # pattern added.
+-        if hasattr(self.rhs, 'as_sql') or self.bilateral_transforms:
++        if hasattr(rhs, 'as_sql') or self.bilateral_transforms:
+             pattern = connection.pattern_ops[self.lookup_name].format(connection.pattern_esc)
+             return pattern.format(rhs)
+         else:
+@@ -439,7 +450,7 @@ class PatternLookup(BuiltinLookup):
+ 
+     def process_rhs(self, qn, connection):
+         rhs, params = super().process_rhs(qn, connection)
+-        if self.rhs_is_direct_value() and params and not self.bilateral_transforms:
++        if rhs_is_direct_value() and params and not self.bilateral_transforms:
+             params[0] = self.param_pattern % connection.ops.prep_for_like_query(params[0])
+         return rhs, params
+ 
+@@ -490,7 +501,7 @@ class IsNull(BuiltinLookup):
+     prepare_rhs = False
+ 
+     def as_sql(self, compiler, connection):
+-        if not isinstance(self.rhs, bool):
++        if not isinstance(rhs, bool):
+             # When the deprecation ends, replace with:
+             # raise ValueError(
+             #     'The QuerySet value for an isnull lookup must be True or '
+@@ -502,7 +513,7 @@ class IsNull(BuiltinLookup):
+                 RemovedInDjango40Warning,
+             )
+         sql, params = compiler.compile(self.lhs)
+-        if self.rhs:
++        if rhs:
+             return "%s IS NULL" % sql, params
+         else:
+             return "%s IS NOT NULL" % sql, params
+@@ -540,13 +551,13 @@ class YearLookup(Lookup):
+     def as_sql(self, compiler, connection):
+         # Avoid the extract operation if the rhs is a direct value to allow
+         # indexes to be used.
+-        if self.rhs_is_direct_value():
++        if rhs_is_direct_value():
+             # Skip the extract part by directly using the originating field,
+             # that is self.lhs.lhs.
+             lhs_sql, params = self.process_lhs(compiler, connection, self.lhs.lhs)
+             rhs_sql, _ = self.process_rhs(compiler, connection)
+             rhs_sql = self.get_direct_rhs_sql(connection, rhs_sql)
+-            start, finish = self.year_lookup_bounds(connection, self.rhs)
++            start, finish = self.year_lookup_bounds(connection, rhs)
+             params.extend(self.get_bound_params(start, finish))
+             return '%s %s' % (lhs_sql, rhs_sql), params
+         return super().as_sql(compiler, connection)
+@@ -596,9 +607,9 @@ class UUIDTextMixin:
+     def process_rhs(self, qn, connection):
+         if not connection.features.has_native_uuid_field:
+             from django.db.models.functions import Replace
+-            if self.rhs_is_direct_value():
+-                self.rhs = Value(self.rhs)
+-            self.rhs = Replace(self.rhs, Value('-'), Value(''), output_field=CharField())
++            if rhs_is_direct_value():
++                rhs = Value(rhs)
++            rhs = Replace(rhs, Value('-'), Value(''), output_field=CharField())
+         rhs, params = super().process_rhs(qn, connection)
+         return rhs, params
+ 
+@@ -636,3 +647,23 @@ class UUIDEndsWith(UUIDTextMixin, EndsWith):
+ @UUIDField.register_lookup
+ class UUIDIEndsWith(UUIDTextMixin, IEndsWith):
+     pass
++
++
++class FieldGetDbPrepValueIterableMixin(FieldGetDbPrepValueMixin):
++    def get_db_prep_lookup(self, value, connection):
++        prepared_values = []
++        for rhs_value in value:
++            if hasattr(rhs_value, "resolve_expression"):
++                prepared_values.append(rhs_value)
++            elif self.prepare_rhs and hasattr(self.lhs.output_field, "get_prep_value"):
++                rhs_value = self.lhs.output_field.get_prep_value(rhs_value)
++                prepared_values.append(rhs_value)
++            else:
++                prepared_values.append(rhs_value)
++        return ("%s", prepared_values)
++    """
++    Some lookups require Field.get_db_prep_value() to be called on each value
++    in an iterable.
++    """
++    get_db_prep_lookup_value_is_iterable = True
++
+diff --git a/run_tests.py b/run_tests.py
+new file mode 100644
+index 0000000000..69857cb6e4
+--- /dev/null
++++ b/run_tests.py
+@@ -0,0 +1,12 @@
++import os
++import django
++from django.test.utils import get_runner
++from django.conf import settings
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.test_settings'
++django.setup()
++
++TestRunner = get_runner(settings)
++test_runner = TestRunner()
++failures = test_runner.run_tests(['tests'])
++exit(bool(failures))
+diff --git a/tests/test_bug.py b/tests/test_bug.py
+new file mode 100644
+index 0000000000..ec297d0e3e
+--- /dev/null
++++ b/tests/test_bug.py
+@@ -0,0 +1,17 @@
++from django.contrib.auth.models import User
++from django.db.models import OuterRef, Subquery
++from django.test import TestCase
++from django.utils.functional import SimpleLazyObject
++from models import A, B, C
++
++class BugTestCase(TestCase):
++    def test_bug(self):
++        owner_user = (
++            B.objects.filter(a=OuterRef("pk"))
++            .annotate(owner_user=Subquery(C.objects.values("owner")))
++            .values("owner_user")
++        )
++        user = SimpleLazyObject(lambda: User.objects.create_user("testuser"))
++        A.objects.annotate(owner_user=Subquery(owner_user)).filter(
++            owner_user=user
++        )
+diff --git a/tests/test_settings.py b/tests/test_settings.py
+new file mode 100644
+index 0000000000..3e74054cff
+--- /dev/null
++++ b/tests/test_settings.py
+@@ -0,0 +1,12 @@
++SECRET_KEY = 'dummy'
++INSTALLED_APPS = [
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}

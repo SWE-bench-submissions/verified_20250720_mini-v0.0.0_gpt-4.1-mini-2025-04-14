@@ -1,0 +1,28 @@
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index 851e4943b..fc8716454 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -316,7 +316,7 @@ class TestCaseFunction(Function):
+             # Arguably we could always postpone tearDown(), but this changes the moment where the
+             # TestCase instance interacts with the results object, so better to only do it
+             # when absolutely needed.
+-            if self.config.getoption("usepdb") and not _is_skipped(self.obj):
++            if self.config.getoption("usepdb") and not _is_skipped(self.obj) and not _is_skipped(self.parent.obj):
+                 self._explicit_tearDown = self._testcase.tearDown
+                 setattr(self._testcase, "tearDown", lambda *args: None)
+ 
+diff --git a/test_skip_check.py b/test_skip_check.py
+new file mode 100644
+index 000000000..e303a04a1
+--- /dev/null
++++ b/test_skip_check.py
+@@ -0,0 +1,9 @@
++import unittest
++
++@unittest.skip("skip class")
++class MyTestCase(unittest.TestCase):
++    def test_one(self):
++        pass
++
++print(hasattr(MyTestCase, "__unittest_skip__"))
++print(hasattr(MyTestCase.test_one, "__unittest_skip__"))

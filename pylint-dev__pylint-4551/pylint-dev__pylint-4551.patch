@@ -1,0 +1,121 @@
+diff --git a/pylint/pyreverse/inspector.py b/pylint/pyreverse/inspector.py
+index 8fa122022..9c6b55bf0 100644
+--- a/pylint/pyreverse/inspector.py
++++ b/pylint/pyreverse/inspector.py
+@@ -173,18 +173,87 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
+             node.implements = ()
+ 
+     def visit_functiondef(self, node):
++
+         """visit an astroid.Function node
+ 
++
++
+         * set the locals_type mapping
++
+         * optionally tag the node with a unique id
++
++        * extract type hints from __init__ method arguments
++
+         """
++
+         if hasattr(node, "locals_type"):
++
+             return
++
+         node.locals_type = collections.defaultdict(list)
++
+         if self.tag:
++
+             node.uid = self.generate_id()
+ 
++        if node.name == "__init__" and isinstance(node.parent, astroid.ClassDef):
++
++            class_node = node.parent
++
++            if not node.args or not node.args.args:
++
++                return
++
++            args = node.args.args[1:]  # skip self
++
++            annotations = node.args.annotations or []
++
++            for i, arg in enumerate(args):
++
++                if i < len(annotations) and annotations[i]:
++
++                    annotation_str = annotations[i].as_string()
++
++                    class_node.instance_attrs_type[arg.name].append(annotation_str)
++
++
++
+     link_project = visit_project
++
++    link_module = visit_module
++
++    link_class = visit_classdef
++
++    link_function = visit_functiondef
++
++
++    link_module = visit_module
++
++    link_class = visit_classdef
++
++    link_function = visit_functiondef
++
++
++    link_module = visit_module
++
++    link_class = visit_classdef
++
++    link_function = visit_functiondef
++
++
++    link_module = visit_module
++
++    link_class = visit_classdef
++
++    link_function = visit_functiondef
++
++
++    link_module = visit_module
++
++    link_class = visit_classdef
++
++    link_function = visit_functiondef
++
+     link_module = visit_module
+     link_class = visit_classdef
+     link_function = visit_functiondef
+diff --git a/test_type_hints.py b/test_type_hints.py
+new file mode 100644
+index 000000000..c983fbd6e
+--- /dev/null
++++ b/test_type_hints.py
+@@ -0,0 +1,23 @@
++import astroid
++
++code = '''
++class C:
++    def __init__(self, a: str = None):
++        self.a = a
++'''
++
++module = astroid.parse(code)
++class_node = module.body[0]
++init_func = None
++for node in class_node.body:
++    if isinstance(node, astroid.FunctionDef) and node.name == '__init__':
++        init_func = node
++        break
++
++if init_func:
++    args = init_func.args.args
++    annotations = init_func.args.annotations or []
++    for i, arg in enumerate(args):
++        print(f"Arg: {arg.name}")
++        if i < len(annotations) and annotations[i]:
++            print(f"Annotation: {annotations[i].as_string()}")

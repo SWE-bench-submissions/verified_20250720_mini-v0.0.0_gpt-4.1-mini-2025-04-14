@@ -1,0 +1,155 @@
+diff --git a/django/contrib/postgres/forms/array.py b/django/contrib/postgres/forms/array.py
+index 2e19cd574a..f818f987c1 100644
+--- a/django/contrib/postgres/forms/array.py
++++ b/django/contrib/postgres/forms/array.py
+@@ -102,60 +102,6 @@ class SimpleArrayField(forms.CharField):
+         return super().has_changed(initial, data)
+ 
+ 
+-class SplitArrayWidget(forms.Widget):
+-    template_name = 'postgres/widgets/split_array.html'
+-
+-    def __init__(self, widget, size, **kwargs):
+-        self.widget = widget() if isinstance(widget, type) else widget
+-        self.size = size
+-        super().__init__(**kwargs)
+-
+-    @property
+-    def is_hidden(self):
+-        return self.widget.is_hidden
+-
+-    def value_from_datadict(self, data, files, name):
+-        return [self.widget.value_from_datadict(data, files, '%s_%s' % (name, index))
+-                for index in range(self.size)]
+-
+-    def value_omitted_from_data(self, data, files, name):
+-        return all(
+-            self.widget.value_omitted_from_data(data, files, '%s_%s' % (name, index))
+-            for index in range(self.size)
+-        )
+-
+-    def id_for_label(self, id_):
+-        # See the comment for RadioSelect.id_for_label()
+-        if id_:
+-            id_ += '_0'
+-        return id_
+-
+-    def get_context(self, name, value, attrs=None):
+-        attrs = {} if attrs is None else attrs
+-        context = super().get_context(name, value, attrs)
+-        if self.is_localized:
+-            self.widget.is_localized = self.is_localized
+-        value = value or []
+-        context['widget']['subwidgets'] = []
+-        final_attrs = self.build_attrs(attrs)
+-        id_ = final_attrs.get('id')
+-        for i in range(max(len(value), self.size)):
+-            try:
+-                widget_value = value[i]
+-            except IndexError:
+-                widget_value = None
+-            if id_:
+-                final_attrs = {**final_attrs, 'id': '%s_%s' % (id_, i)}
+-            context['widget']['subwidgets'].append(
+-                self.widget.get_context(name + '_%s' % i, widget_value, final_attrs)['widget']
+-            )
+-        return context
+-
+-    @property
+-    def media(self):
+-        return self.widget.media
+-
+-    def __deepcopy__(self, memo):
+         obj = super().__deepcopy__(memo)
+         obj.widget = copy.deepcopy(self.widget)
+         return obj
+@@ -232,3 +178,80 @@ class SplitArrayField(forms.Field):
+             if initial in self.empty_values and data in self.empty_values:
+                 return False
+         return super().has_changed(initial, data)
++        obj = super().__deepcopy__(memo)
++        obj.widget = copy.deepcopy(self.widget)
++        return obj
++
++    @property
++    def needs_multipart_form(self):
++        return self.widget.needs_multipart_form
++
++    def render(self, name, value, attrs=None, renderer=None):
++        context = self.get_context(name, value, attrs)
++        return "".join(str(subwidget) for subwidget in context['widget']['subwidgets'])
++class SplitArrayWidget(forms.Widget):
++    template_name = 'postgres/widgets/split_array.html'
++
++    def __init__(self, widget, size, **kwargs):
++        self.widget = widget() if isinstance(widget, type) else widget
++        self.size = size
++        super().__init__(**kwargs)
++
++    @property
++    def is_hidden(self):
++        return self.widget.is_hidden
++
++    def value_from_datadict(self, data, files, name):
++        return [self.widget.value_from_datadict(data, files, '%s_%s' % (name, index))
++                for index in range(self.size)]
++
++    def value_omitted_from_data(self, data, files, name):
++        return all(
++            self.widget.value_omitted_from_data(data, files, '%s_%s' % (name, index))
++            for index in range(self.size)
++        )
++
++    def id_for_label(self, id_):
++        # See the comment for RadioSelect.id_for_label()
++        if id_:
++            id_ += '_0'
++        return id_
++
++    def get_context(self, name, value, attrs=None):
++        attrs = {} if attrs is None else attrs
++        context = super().get_context(name, value, attrs)
++        if self.is_localized:
++            self.widget.is_localized = self.is_localized
++        value = value or []
++        context['widget']['subwidgets'] = []
++        final_attrs = self.build_attrs(attrs)
++        id_ = final_attrs.get('id')
++        for i in range(max(len(value), self.size)):
++            try:
++                widget_value = value[i]
++            except IndexError:
++                widget_value = None
++            final_attrs_i = final_attrs.copy()
++            if id_:
++                final_attrs_i['id'] = '%s_%s' % (id_, i)
++            context['widget']['subwidgets'].append(
++                self.widget.get_context(name + '_%s' % i, widget_value, final_attrs_i)['widget']
++            )
++        return context
++
++    @property
++    def media(self):
++        return self.widget.media
++
++    def __deepcopy__(self, memo):
++        obj = super().__deepcopy__(memo)
++        obj.widget = copy.deepcopy(self.widget)
++        return obj
++
++    @property
++    def needs_multipart_form(self):
++        return self.widget.needs_multipart_form
++
++    def render(self, name, value, attrs=None, renderer=None):
++        context = self.get_context(name, value, attrs)
++        return "".join(str(subwidget) for subwidget in context['widget']['subwidgets'])
+diff --git a/django/contrib/postgres/templates/postgres/widgets/split_array.html b/django/contrib/postgres/templates/postgres/widgets/split_array.html
+index 32fda82609..b29cf1f1bb 100644
+--- a/django/contrib/postgres/templates/postgres/widgets/split_array.html
++++ b/django/contrib/postgres/templates/postgres/widgets/split_array.html
+@@ -1 +1,3 @@
+-{% include 'django/forms/widgets/multiwidget.html' %}
++{% for subwidget in widget.subwidgets %}
++  {{ subwidget }}
++{% endfor %}

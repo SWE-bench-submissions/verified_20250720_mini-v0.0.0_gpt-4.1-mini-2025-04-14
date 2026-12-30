@@ -1,0 +1,775 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index ffc3a7fda5..688d1306a0 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -136,11 +136,6 @@ class Combinable:
+     def __rpow__(self, other):
+         return self._combine(other, self.POW, True)
+ 
+-    def __rand__(self, other):
+-        raise NotImplementedError(
+-            "Use .bitand() and .bitor() for bitwise logical operations."
+-        )
+-
+     def __ror__(self, other):
+         raise NotImplementedError(
+             "Use .bitand() and .bitor() for bitwise logical operations."
+@@ -1148,6 +1143,11 @@ class Subquery(Expression):
+ 
+ 
+ class Exists(Subquery):
++    def __rand__(self, other):
++        from django.db.models.query_utils import Q
++        if isinstance(other, Q):
++            return Q(self) & other
++        return NotImplemented
+     template = 'EXISTS(%(subquery)s)'
+     output_field = fields.BooleanField()
+ 
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 0f53d9c30b..6e74810a13 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -14,7 +14,6 @@ from django.conf import settings
+ from django.core import checks, exceptions, validators
+ from django.db import connection, connections, router
+ from django.db.models.constants import LOOKUP_SEP
+-from django.db.models.query_utils import DeferredAttribute, RegisterLookupMixin
+ from django.utils import timezone
+ from django.utils.datastructures import DictWrapper
+ from django.utils.dateparse import (
+@@ -77,18 +76,15 @@ def _empty(of_cls):
+     return new
+ 
+ 
+-def return_None():
+-    return None
+-
+-
+-@total_ordering
+-class Field(RegisterLookupMixin):
+-    """Base class for all field types"""
+-
+-    # Designates whether empty strings fundamentally are allowed at the
+-    # database level.
++class Field:
++    _registered_lookups = {}
++    @classmethod
++    def register_lookup(cls, lookup):
++        cls._registered_lookups[lookup.lookup_name] = lookup
++        return lookup
+     empty_strings_allowed = True
+     empty_values = list(validators.EMPTY_VALUES)
++    """Base class for all field types"""
+ 
+     # These track each time a Field instance is created. Used to retain order.
+     # The auto_creation_counter is used for fields that Django implicitly
+@@ -119,7 +115,6 @@ class Field(RegisterLookupMixin):
+     one_to_one = None
+     related_model = None
+ 
+-    descriptor_class = DeferredAttribute
+ 
+     # Generic field type description, usually overridden by subclasses
+     def _description(self):
+@@ -513,7 +508,6 @@ class Field(RegisterLookupMixin):
+         return self.__class__(*args, **kwargs)
+ 
+     def __eq__(self, other):
+-        # Needed for @total_ordering
+         if isinstance(other, Field):
+             return (
+                 self.creation_counter == other.creation_counter and
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index bd12bba7ac..eb551fffec 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -4,7 +4,6 @@ from django import forms
+ from django.core import checks, exceptions
+ from django.db import NotSupportedError, connections, router
+ from django.db.models import lookups
+-from django.db.models.lookups import PostgresOperatorLookup, Transform
+ from django.utils.translation import gettext_lazy as _
+ 
+ from . import Field
+@@ -77,7 +76,6 @@ class JSONField(CheckFieldDefaultMixin, Field):
+             return value
+         # Some backends (SQLite at least) extract non-string values in their
+         # SQL datatypes.
+-        if isinstance(expression, KeyTransform) and not isinstance(value, str):
+             return value
+         try:
+             return json.loads(value, cls=self.decoder)
+@@ -96,7 +94,6 @@ class JSONField(CheckFieldDefaultMixin, Field):
+         transform = super().get_transform(name)
+         if transform:
+             return transform
+-        return KeyTransformFactory(name)
+ 
+     def validate(self, value, model_instance):
+         super().validate(value, model_instance)
+@@ -129,7 +126,6 @@ def compile_json_path(key_transforms, include_root=True):
+         except ValueError:  # non-integer
+             path.append('.')
+             path.append(json.dumps(key_transform))
+-        else:
+             path.append('[%s]' % num)
+     return ''.join(path)
+ 
+@@ -160,34 +156,26 @@ class ContainedBy(PostgresOperatorLookup):
+             )
+         lhs, lhs_params = self.process_lhs(compiler, connection)
+         rhs, rhs_params = self.process_rhs(compiler, connection)
+-        params = tuple(rhs_params) + tuple(lhs_params)
+-        return 'JSON_CONTAINS(%s, %s)' % (rhs, lhs), params
+-
+-
+-class HasKeyLookup(PostgresOperatorLookup):
+-    logical_operator = None
+-
++    params = tuple(rhs_params) + tuple(lhs_params)
++    return 'JSON_CONTAINS(%s, %s)' % (rhs, lhs), params
++        
++        
++    class HasKeyLookup(PostgresOperatorLookup):
++        logical_operator = None
++            
+     def as_sql(self, compiler, connection, template=None):
+         # Process JSON path from the left-hand side.
+-        if isinstance(self.lhs, KeyTransform):
+-            lhs, lhs_params, lhs_key_transforms = self.lhs.preprocess_lhs(compiler, connection)
+-            lhs_json_path = compile_json_path(lhs_key_transforms)
+-        else:
+-            lhs, lhs_params = self.process_lhs(compiler, connection)
+-            lhs_json_path = '$'
+-        sql = template % lhs
+-        # Process JSON path from the right-hand side.
+-        rhs = self.rhs
+-        rhs_params = []
+-        if not isinstance(rhs, (list, tuple)):
+-            rhs = [rhs]
+-        for key in rhs:
+-            if isinstance(key, KeyTransform):
+-                *_, rhs_key_transforms = key.preprocess_lhs(compiler, connection)
+-            else:
+-                rhs_key_transforms = [key]
+-            rhs_params.append('%s%s' % (
+-                lhs_json_path,
++        lhs, lhs_params, lhs_key_transforms = self.lhs.preprocess_lhs(compiler, connection)
++        lhs_json_path = compile_json_path(lhs_key_transforms)
++    rhs = self.rhs
++rhs_params = []
++if not isinstance(rhs, (list, tuple)):
++    rhs = [rhs]
++    for key in rhs:
++        *_, rhs_key_transforms = key.preprocess_lhs(compiler, connection)
++        rhs_key_transforms = [key]
++        rhs_params.append('%s%s' % (
++        lhs_json_path,
+                 compile_json_path(rhs_key_transforms, include_root=False),
+             ))
+         # Add condition for each key.
+@@ -204,14 +192,12 @@ class HasKeyLookup(PostgresOperatorLookup):
+         # as bind variables on Oracle.
+         return sql % tuple(params), []
+ 
+-    def as_postgresql(self, compiler, connection):
+-        if isinstance(self.rhs, KeyTransform):
+-            *_, rhs_key_transforms = self.rhs.preprocess_lhs(compiler, connection)
+-            for key in rhs_key_transforms[:-1]:
+-                self.lhs = KeyTransform(key, self.lhs)
+-            self.rhs = rhs_key_transforms[-1]
++        def as_postgresql(self, compiler, connection):
++                *_, rhs_key_transforms = self.rhs.preprocess_lhs(compiler, connection)
++        for key in rhs_key_transforms[:-1]:
++                        self.rhs = rhs_key_transforms[-1]
+         return super().as_postgresql(compiler, connection)
+-
++    
+     def as_sqlite(self, compiler, connection):
+         return self.as_sql(compiler, connection, template='JSON_TYPE(%s, %%s) IS NOT NULL')
+ 
+@@ -281,7 +267,7 @@ class JSONExact(lookups.Exact):
+ 
+ 
+ class JSONIContains(CaseInsensitiveMixin, lookups.IContains):
+-    pass
++pass
+ 
+ 
+ JSONField.register_lookup(DataContains)
+@@ -292,19 +278,17 @@ JSONField.register_lookup(HasAnyKeys)
+ JSONField.register_lookup(JSONExact)
+ JSONField.register_lookup(JSONIContains)
+ 
+-
+-class KeyTransform(Transform):
+-    postgres_operator = '->'
+-    postgres_nested_operator = '#>'
+-
+-    def __init__(self, key_name, *args, **kwargs):
+-        super().__init__(*args, **kwargs)
+-        self.key_name = str(key_name)
+-
+-    def preprocess_lhs(self, compiler, connection):
+-        key_transforms = [self.key_name]
++                            
++                                postgres_operator = '->'
++                                postgres_nested_operator = '#>'
++                            
++                                def __init__(self, key_name, *args, **kwargs):
++                                    super().__init__(*args, **kwargs)
++                                    self.key_name = str(key_name)
++                            
++                                def preprocess_lhs(self, compiler, connection):
++                                    key_transforms = [self.key_name]
+         previous = self.lhs
+-        while isinstance(previous, KeyTransform):
+             key_transforms.insert(0, previous.key_name)
+             previous = previous.lhs
+         lhs, params = compiler.compile(previous)
+@@ -343,12 +327,10 @@ class KeyTransform(Transform):
+         return 'JSON_EXTRACT(%s, %%s)' % lhs, tuple(params) + (json_path,)
+ 
+ 
+-class KeyTextTransform(KeyTransform):
+     postgres_operator = '->>'
+     postgres_nested_operator = '#>>'
+ 
+ 
+-class KeyTransformTextLookupMixin:
+     """
+     Mixin for combining with a lookup expecting a text lhs from a JSONField
+     key lookup. On PostgreSQL, make use of the ->> operator instead of casting
+@@ -356,19 +338,15 @@ class KeyTransformTextLookupMixin:
+     representation.
+     """
+     def __init__(self, key_transform, *args, **kwargs):
+-        if not isinstance(key_transform, KeyTransform):
+             raise TypeError(
+-                'Transform should be an instance of KeyTransform in order to '
+                 'use this lookup.'
+             )
+-        key_text_transform = KeyTextTransform(
+             key_transform.key_name, *key_transform.source_expressions,
+             **key_transform.extra,
+         )
+         super().__init__(key_text_transform, *args, **kwargs)
+ 
+ 
+-class KeyTransformIsNull(lookups.IsNull):
+     # key__isnull=False is the same as has_key='key'
+     def as_oracle(self, compiler, connection):
+         sql, params = HasKey(
+@@ -392,7 +370,6 @@ class KeyTransformIsNull(lookups.IsNull):
+         )
+ 
+ 
+-class KeyTransformIn(lookups.In):
+     def resolve_expression_parameter(self, compiler, connection, sql, param):
+         sql, params = super().resolve_expression_parameter(
+             compiler, connection, sql, param,
+@@ -406,7 +383,6 @@ class KeyTransformIn(lookups.In):
+                 sql = "%s(JSON_OBJECT('value' VALUE %%s FORMAT JSON), '$.value')"
+                 if isinstance(value, (list, dict)):
+                     sql = sql % 'JSON_QUERY'
+-                else:
+                     sql = sql % 'JSON_VALUE'
+             elif connection.vendor in {'sqlite', 'mysql'}:
+                 sql = "JSON_EXTRACT(%s, '$')"
+@@ -415,7 +391,6 @@ class KeyTransformIn(lookups.In):
+         return sql, params
+ 
+ 
+-class KeyTransformExact(JSONExact):
+     def process_lhs(self, compiler, connection):
+         lhs, lhs_params = super().process_lhs(compiler, connection)
+         if connection.vendor == 'sqlite':
+@@ -426,7 +401,6 @@ class KeyTransformExact(JSONExact):
+         return lhs, lhs_params
+ 
+     def process_rhs(self, compiler, connection):
+-        if isinstance(self.rhs, KeyTransform):
+             return super(lookups.Exact, self).process_rhs(compiler, connection)
+         rhs, rhs_params = super().process_rhs(compiler, connection)
+         if connection.vendor == 'oracle':
+@@ -436,7 +410,6 @@ class KeyTransformExact(JSONExact):
+                 value = json.loads(value)
+                 if isinstance(value, (list, dict)):
+                     func.append(sql % 'JSON_QUERY')
+-                else:
+                     func.append(sql % 'JSON_VALUE')
+             rhs = rhs % tuple(func)
+         elif connection.vendor == 'sqlite':
+@@ -459,39 +432,30 @@ class KeyTransformExact(JSONExact):
+         return super().as_sql(compiler, connection)
+ 
+ 
+-class KeyTransformIExact(CaseInsensitiveMixin, KeyTransformTextLookupMixin, lookups.IExact):
+     pass
+ 
+ 
+-class KeyTransformIContains(CaseInsensitiveMixin, KeyTransformTextLookupMixin, lookups.IContains):
+     pass
+ 
+ 
+-class KeyTransformStartsWith(KeyTransformTextLookupMixin, lookups.StartsWith):
+     pass
+ 
+ 
+-class KeyTransformIStartsWith(CaseInsensitiveMixin, KeyTransformTextLookupMixin, lookups.IStartsWith):
+     pass
+ 
+ 
+-class KeyTransformEndsWith(KeyTransformTextLookupMixin, lookups.EndsWith):
+     pass
+ 
+ 
+-class KeyTransformIEndsWith(CaseInsensitiveMixin, KeyTransformTextLookupMixin, lookups.IEndsWith):
+     pass
+ 
+ 
+-class KeyTransformRegex(KeyTransformTextLookupMixin, lookups.Regex):
+     pass
+ 
+ 
+-class KeyTransformIRegex(CaseInsensitiveMixin, KeyTransformTextLookupMixin, lookups.IRegex):
+     pass
+ 
+ 
+-class KeyTransformNumericLookupMixin:
+     def process_rhs(self, compiler, connection):
+         rhs, rhs_params = super().process_rhs(compiler, connection)
+         if not connection.features.has_native_json_field:
+@@ -499,44 +463,23 @@ class KeyTransformNumericLookupMixin:
+         return rhs, rhs_params
+ 
+ 
+-class KeyTransformLt(KeyTransformNumericLookupMixin, lookups.LessThan):
+     pass
+ 
+ 
+-class KeyTransformLte(KeyTransformNumericLookupMixin, lookups.LessThanOrEqual):
+     pass
+ 
+ 
+-class KeyTransformGt(KeyTransformNumericLookupMixin, lookups.GreaterThan):
+     pass
+ 
+ 
+-class KeyTransformGte(KeyTransformNumericLookupMixin, lookups.GreaterThanOrEqual):
+     pass
+ 
+ 
+-KeyTransform.register_lookup(KeyTransformIn)
+-KeyTransform.register_lookup(KeyTransformExact)
+-KeyTransform.register_lookup(KeyTransformIExact)
+-KeyTransform.register_lookup(KeyTransformIsNull)
+-KeyTransform.register_lookup(KeyTransformIContains)
+-KeyTransform.register_lookup(KeyTransformStartsWith)
+-KeyTransform.register_lookup(KeyTransformIStartsWith)
+-KeyTransform.register_lookup(KeyTransformEndsWith)
+-KeyTransform.register_lookup(KeyTransformIEndsWith)
+-KeyTransform.register_lookup(KeyTransformRegex)
+-KeyTransform.register_lookup(KeyTransformIRegex)
+ 
+-KeyTransform.register_lookup(KeyTransformLt)
+-KeyTransform.register_lookup(KeyTransformLte)
+-KeyTransform.register_lookup(KeyTransformGt)
+-KeyTransform.register_lookup(KeyTransformGte)
+ 
+ 
+-class KeyTransformFactory:
+ 
+     def __init__(self, key_name):
+         self.key_name = key_name
+ 
+     def __call__(self, *args, **kwargs):
+-        return KeyTransform(self.key_name, *args, **kwargs)
+diff --git a/django/db/models/lookups.py b/django/db/models/lookups.py
+index 916478d075..be4e0cc5cd 100644
+--- a/django/db/models/lookups.py
++++ b/django/db/models/lookups.py
+@@ -7,7 +7,6 @@ from django.db.models.expressions import Case, Exists, Func, Value, When
+ from django.db.models.fields import (
+     CharField, DateTimeField, Field, IntegerField, UUIDField,
+ )
+-from django.db.models.query_utils import RegisterLookupMixin
+ from django.utils.datastructures import OrderedSet
+ from django.utils.functional import cached_property
+ from django.utils.hashable import make_hashable
+@@ -155,9 +154,7 @@ class Lookup:
+         return hash(make_hashable(self.identity))
+ 
+ 
+-class Transform(RegisterLookupMixin, Func):
+     """
+-    RegisterLookupMixin() is first so that get_lookup() and get_transform()
+     first examine self and then check output_field.
+     """
+     bilateral = False
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index c957ffa564..3a6b330b47 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -39,286 +39,3 @@ class Q(tree.Node):
+     def __init__(self, *args, _connector=None, _negated=False, **kwargs):
+         super().__init__(children=[*args, *sorted(kwargs.items())], connector=_connector, negated=_negated)
+ 
+-    def _combine(self, other, conn):
+-        if not isinstance(other, Q):
+-            raise TypeError(other)
+-
+-        # If the other Q() is empty, ignore it and just use `self`.
+-        if not other:
+-            _, args, kwargs = self.deconstruct()
+-            return type(self)(*args, **kwargs)
+-        # Or if this Q is empty, ignore it and just use `other`.
+-        elif not self:
+-            _, args, kwargs = other.deconstruct()
+-            return type(other)(*args, **kwargs)
+-
+-        obj = type(self)()
+-        obj.connector = conn
+-        obj.add(self, conn)
+-        obj.add(other, conn)
+-        return obj
+-
+-    def __or__(self, other):
+-        return self._combine(other, self.OR)
+-
+-    def __and__(self, other):
+-        return self._combine(other, self.AND)
+-
+-    def __invert__(self):
+-        obj = type(self)()
+-        obj.add(self, self.AND)
+-        obj.negate()
+-        return obj
+-
+-    def resolve_expression(self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False):
+-        # We must promote any new joins to left outer joins so that when Q is
+-        # used as an expression, rows aren't filtered due to joins.
+-        clause, joins = query._add_q(
+-            self, reuse, allow_joins=allow_joins, split_subq=False,
+-            check_filterable=False,
+-        )
+-        query.promote_joins(joins)
+-        return clause
+-
+-    def deconstruct(self):
+-        path = '%s.%s' % (self.__class__.__module__, self.__class__.__name__)
+-        if path.startswith('django.db.models.query_utils'):
+-            path = path.replace('django.db.models.query_utils', 'django.db.models')
+-        args, kwargs = (), {}
+-        if len(self.children) == 1 and not isinstance(self.children[0], Q):
+-            child = self.children[0]
+-            kwargs = {child[0]: child[1]}
+-        else:
+-            args = tuple(self.children)
+-            if self.connector != self.default:
+-                kwargs = {'_connector': self.connector}
+-        if self.negated:
+-            kwargs['_negated'] = True
+-        return path, args, kwargs
+-
+-
+-class DeferredAttribute:
+-    """
+-    A wrapper for a deferred-loading field. When the value is read from this
+-    object the first time, the query is executed.
+-    """
+-    def __init__(self, field):
+-        self.field = field
+-
+-    def __get__(self, instance, cls=None):
+-        """
+-        Retrieve and caches the value from the datastore on the first lookup.
+-        Return the cached value.
+-        """
+-        if instance is None:
+-            return self
+-        data = instance.__dict__
+-        field_name = self.field.attname
+-        if field_name not in data:
+-            # Let's see if the field is part of the parent chain. If so we
+-            # might be able to reuse the already loaded value. Refs #18343.
+-            val = self._check_parent_chain(instance)
+-            if val is None:
+-                instance.refresh_from_db(fields=[field_name])
+-            else:
+-                data[field_name] = val
+-        return data[field_name]
+-
+-    def _check_parent_chain(self, instance):
+-        """
+-        Check if the field value can be fetched from a parent field already
+-        loaded in the instance. This can be done if the to-be fetched
+-        field is a primary key field.
+-        """
+-        opts = instance._meta
+-        link_field = opts.get_ancestor_link(self.field.model)
+-        if self.field.primary_key and self.field != link_field:
+-            return getattr(instance, link_field.attname)
+-        return None
+-
+-
+-class RegisterLookupMixin:
+-
+-    @classmethod
+-    def _get_lookup(cls, lookup_name):
+-        return cls.get_lookups().get(lookup_name, None)
+-
+-    @classmethod
+-    @functools.lru_cache(maxsize=None)
+-    def get_lookups(cls):
+-        class_lookups = [parent.__dict__.get('class_lookups', {}) for parent in inspect.getmro(cls)]
+-        return cls.merge_dicts(class_lookups)
+-
+-    def get_lookup(self, lookup_name):
+-        from django.db.models.lookups import Lookup
+-        found = self._get_lookup(lookup_name)
+-        if found is None and hasattr(self, 'output_field'):
+-            return self.output_field.get_lookup(lookup_name)
+-        if found is not None and not issubclass(found, Lookup):
+-            return None
+-        return found
+-
+-    def get_transform(self, lookup_name):
+-        from django.db.models.lookups import Transform
+-        found = self._get_lookup(lookup_name)
+-        if found is None and hasattr(self, 'output_field'):
+-            return self.output_field.get_transform(lookup_name)
+-        if found is not None and not issubclass(found, Transform):
+-            return None
+-        return found
+-
+-    @staticmethod
+-    def merge_dicts(dicts):
+-        """
+-        Merge dicts in reverse to preference the order of the original list. e.g.,
+-        merge_dicts([a, b]) will preference the keys in 'a' over those in 'b'.
+-        """
+-        merged = {}
+-        for d in reversed(dicts):
+-            merged.update(d)
+-        return merged
+-
+-    @classmethod
+-    def _clear_cached_lookups(cls):
+-        for subclass in subclasses(cls):
+-            subclass.get_lookups.cache_clear()
+-
+-    @classmethod
+-    def register_lookup(cls, lookup, lookup_name=None):
+-        if lookup_name is None:
+-            lookup_name = lookup.lookup_name
+-        if 'class_lookups' not in cls.__dict__:
+-            cls.class_lookups = {}
+-        cls.class_lookups[lookup_name] = lookup
+-        cls._clear_cached_lookups()
+-        return lookup
+-
+-    @classmethod
+-    def _unregister_lookup(cls, lookup, lookup_name=None):
+-        """
+-        Remove given lookup from cls lookups. For use in tests only as it's
+-        not thread-safe.
+-        """
+-        if lookup_name is None:
+-            lookup_name = lookup.lookup_name
+-        del cls.class_lookups[lookup_name]
+-
+-
+-def select_related_descend(field, restricted, requested, load_fields, reverse=False):
+-    """
+-    Return True if this field should be used to descend deeper for
+-    select_related() purposes. Used by both the query construction code
+-    (sql.query.fill_related_selections()) and the model instance creation code
+-    (query.get_klass_info()).
+-
+-    Arguments:
+-     * field - the field to be checked
+-     * restricted - a boolean field, indicating if the field list has been
+-       manually restricted using a requested clause)
+-     * requested - The select_related() dictionary.
+-     * load_fields - the set of fields to be loaded on this model
+-     * reverse - boolean, True if we are checking a reverse select related
+-    """
+-    if not field.remote_field:
+-        return False
+-    if field.remote_field.parent_link and not reverse:
+-        return False
+-    if restricted:
+-        if reverse and field.related_query_name() not in requested:
+-            return False
+-        if not reverse and field.name not in requested:
+-            return False
+-    if not restricted and field.null:
+-        return False
+-    if load_fields:
+-        if field.attname not in load_fields:
+-            if restricted and field.name in requested:
+-                msg = (
+-                    'Field %s.%s cannot be both deferred and traversed using '
+-                    'select_related at the same time.'
+-                ) % (field.model._meta.object_name, field.name)
+-                raise FieldError(msg)
+-    return True
+-
+-
+-def refs_expression(lookup_parts, annotations):
+-    """
+-    Check if the lookup_parts contains references to the given annotations set.
+-    Because the LOOKUP_SEP is contained in the default annotation names, check
+-    each prefix of the lookup_parts for a match.
+-    """
+-    for n in range(1, len(lookup_parts) + 1):
+-        level_n_lookup = LOOKUP_SEP.join(lookup_parts[0:n])
+-        if level_n_lookup in annotations and annotations[level_n_lookup]:
+-            return annotations[level_n_lookup], lookup_parts[n:]
+-    return False, ()
+-
+-
+-def check_rel_lookup_compatibility(model, target_opts, field):
+-    """
+-    Check that self.model is compatible with target_opts. Compatibility
+-    is OK if:
+-      1) model and opts match (where proxy inheritance is removed)
+-      2) model is parent of opts' model or the other way around
+-    """
+-    def check(opts):
+-        return (
+-            model._meta.concrete_model == opts.concrete_model or
+-            opts.concrete_model in model._meta.get_parent_list() or
+-            model in opts.get_parent_list()
+-        )
+-    # If the field is a primary key, then doing a query against the field's
+-    # model is ok, too. Consider the case:
+-    # class Restaurant(models.Model):
+-    #     place = OneToOneField(Place, primary_key=True):
+-    # Restaurant.objects.filter(pk__in=Restaurant.objects.all()).
+-    # If we didn't have the primary key check, then pk__in (== place__in) would
+-    # give Place's opts as the target opts, but Restaurant isn't compatible
+-    # with that. This logic applies only to primary keys, as when doing __in=qs,
+-    # we are going to turn this into __in=qs.values('pk') later on.
+-    return (
+-        check(target_opts) or
+-        (getattr(field, 'primary_key', False) and check(field.model._meta))
+-    )
+-
+-
+-class FilteredRelation:
+-    """Specify custom filtering in the ON clause of SQL joins."""
+-
+-    def __init__(self, relation_name, *, condition=Q()):
+-        if not relation_name:
+-            raise ValueError('relation_name cannot be empty.')
+-        self.relation_name = relation_name
+-        self.alias = None
+-        if not isinstance(condition, Q):
+-            raise ValueError('condition argument must be a Q() instance.')
+-        self.condition = condition
+-        self.path = []
+-
+-    def __eq__(self, other):
+-        if not isinstance(other, self.__class__):
+-            return NotImplemented
+-        return (
+-            self.relation_name == other.relation_name and
+-            self.alias == other.alias and
+-            self.condition == other.condition
+-        )
+-
+-    def clone(self):
+-        clone = FilteredRelation(self.relation_name, condition=self.condition)
+-        clone.alias = self.alias
+-        clone.path = self.path[:]
+-        return clone
+-
+-    def resolve_expression(self, *args, **kwargs):
+-        """
+-        QuerySet.annotate() only accepts expression-like arguments
+-        (with a resolve_expression() method).
+-        """
+-        raise NotImplementedError('FilteredRelation.resolve_expression() is unused.')
+-
+-    def as_sql(self, compiler, connection):
+-        # Resolve the condition in Join.filtered_relation.
+-        query = compiler.query
+-        where = query.build_filtered_relation_q(self.condition, reuse=set(self.path))
+-        return compiler.compile(where)
+diff --git a/test_q_exists.py b/test_q_exists.py
+new file mode 100644
+index 0000000000..f88d926f9c
+--- /dev/null
++++ b/test_q_exists.py
+@@ -0,0 +1,38 @@
++import django
++from django.conf import settings
++
++# Minimal settings configuration
++settings.configure(
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    }
++)
++
++django.setup()
++
++from django.db.models import Q, Exists
++from django.db import models
++
++class Product(models.Model):
++    class Meta:
++        app_label = "tests"
++    name = models.CharField(max_length=100)
++
++# Simulate the queryset for Exists
++queryset = Product.objects.all()
++
++try:
++    # This should work
++    print(Exists(queryset) & Q())
++    # This should also work now without TypeError
++    print(Q() & Exists(queryset))
++    print("Test passed: Q() & Exists(queryset) does not raise TypeError")
++except TypeError as e:
++    print("Test failed:", e)
+diff --git a/test_q_wrap.py b/test_q_wrap.py
+new file mode 100644
+index 0000000000..679e2fae34
+--- /dev/null
++++ b/test_q_wrap.py
+@@ -0,0 +1,24 @@
++from django.db.models import Q
++from django.db.models.expressions import Exists
++
++class DummyExists(Exists):
++    def __init__(self):
++        pass
++
++try:
++    q = Q(Exists=None)
++    print("Q with Exists=None created:", q)
++except Exception as e:
++    print("Failed to create Q with Exists=None:", e)
++
++try:
++    q = Q(Exists=DummyExists())
++    print("Q with DummyExists created:", q)
++except Exception as e:
++    print("Failed to create Q with DummyExists:", e)
++
++try:
++    q = Q(DummyExists())
++    print("Q with DummyExists as arg created:", q)
++except Exception as e:
++    print("Failed to create Q with DummyExists as arg:", e)

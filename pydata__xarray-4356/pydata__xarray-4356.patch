@@ -1,0 +1,39 @@
+diff --git a/xarray/core/nanops.py b/xarray/core/nanops.py
+index 41c8d258..a96e5e03 100644
+--- a/xarray/core/nanops.py
++++ b/xarray/core/nanops.py
+@@ -22,15 +22,6 @@ def _replace_nan(a, val):
+     return where_method(val, mask, a), mask
+ 
+ 
+-def _maybe_null_out(result, axis, mask, min_count=1):
+-    """
+-    xarray version of pandas.core.nanops._maybe_null_out
+-    """
+-    if hasattr(axis, "__len__"):  # if tuple or list
+-        raise ValueError(
+-            "min_count is not available for reduction with more than one dimensions."
+-        )
+-
+     if axis is not None and getattr(result, "ndim", False):
+         null_mask = (mask.shape[axis] - mask.sum(axis) - min_count) < 0
+         if null_mask.any():
+@@ -197,3 +188,18 @@ def nancumprod(a, axis=None, dtype=None, out=None):
+     return _dask_or_eager_func("nancumprod", eager_module=nputils)(
+         a, axis=axis, dtype=dtype
+     )
++def _maybe_null_out(result, axis, mask, min_count=1):
++    """
++    xarray version of pandas.core.nanops._maybe_null_out
++    """
++    if axis is not None:
++        if hasattr(axis, "__len__") and len(axis) > 1:
++            valid_count = np.take(mask.shape, axis).prod()
++        else:
++            valid_count = mask.shape[axis]
++        null_mask = (valid_count - mask.sum(axis) - min_count) < 0
++        if null_mask.any():
++            dtype, fill_value = dtypes.maybe_promote(result.dtype)
++            result = result.astype(dtype)
++            result[null_mask] = fill_value
++    return result

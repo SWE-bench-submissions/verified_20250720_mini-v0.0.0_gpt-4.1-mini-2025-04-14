@@ -1,0 +1,158 @@
+diff --git a/fix_adapters.py b/fix_adapters.py
+new file mode 100644
+index 00000000..3df65c21
+--- /dev/null
++++ b/fix_adapters.py
+@@ -0,0 +1,37 @@
++import re
++
++filename = 'requests/adapters.py'
++
++with open(filename, 'r', encoding='utf-8') as f:
++    lines = f.readlines()
++
++pattern_start = re.compile(r'^\s*resp = conn\.urlopen\(')
++inserted = False
++
++for i, line in enumerate(lines):
++    if pattern_start.match(line) and not inserted:
++        indent = re.match(r'^(\s*)', line).group(1)
++        new_block = [
++            f"{indent}try:\n",
++            f"{indent}    resp = conn.urlopen(\n"
++        ]
++        # Find the end of the urlopen call (line with closing parenthesis)
++        j = i + 1
++        while j < len(lines) and not lines[j].strip().endswith(')'):
++            j += 1
++        if j < len(lines):
++            # Add the lines inside the urlopen call except the closing parenthesis line
++            new_block.extend(lines[i+1:j])
++            # Add the closing parenthesis line with proper indentation
++            new_block.append(f"{indent}    )\n")
++            new_block.append(f"{indent}except LocationParseError as e:\n")
++            new_block.append(f"{indent}    if 'label empty or too long' in str(e):\n")
++            new_block.append(f"{indent}        raise InvalidURL('URL has an invalid label.')\n")
++            new_block.append(f"{indent}    raise\n")
++            # Replace the original lines with the new block
++            lines[i:j+1] = new_block
++            inserted = True
++        break
++
++with open(filename, 'w', encoding='utf-8') as f:
++    f.writelines(lines)
+diff --git a/fix_locationparseerror.py b/fix_locationparseerror.py
+new file mode 100644
+index 00000000..2340b654
+--- /dev/null
++++ b/fix_locationparseerror.py
+@@ -0,0 +1,32 @@
++import re
++
++filename = 'requests/models.py'
++
++with open(filename, 'r', encoding='utf-8') as f:
++    lines = f.readlines()
++
++pattern_start = re.compile(r'^\s*except LocationParseError as e:')
++pattern_end = re.compile(r'^\s*raise InvalidURL\(\*e.args\)')
++
++start_idx = None
++end_idx = None
++
++for i, line in enumerate(lines):
++    if start_idx is None and pattern_start.match(line):
++        start_idx = i
++    elif start_idx is not None and pattern_end.match(line):
++        end_idx = i
++        break
++
++if start_idx is not None and end_idx is not None:
++    indent = re.match(r'^(\s*)', lines[start_idx]).group(1)
++    new_block = [
++        f"{indent}except LocationParseError as e:\n",
++        f"{indent}    if 'label empty or too long' in str(e):\n",
++        f"{indent}        raise InvalidURL('URL has an invalid label.')\n",
++        f"{indent}    raise InvalidURL(*e.args)\n"
++    ]
++    lines[start_idx:end_idx+1] = new_block
++
++with open(filename, 'w', encoding='utf-8') as f:
++    f.writelines(lines)
+diff --git a/reproduce_unicode_error.py b/reproduce_unicode_error.py
+new file mode 100644
+index 00000000..036f15c6
+--- /dev/null
++++ b/reproduce_unicode_error.py
+@@ -0,0 +1,8 @@
++import requests
++import traceback
++
++try:
++    requests.get("http://.example.com")
++except Exception as e:
++    print(type(e).__name__ + ":", e)
++    traceback.print_exc()
+diff --git a/requests/adapters.py b/requests/adapters.py
+index fe22ff45..97621ecc 100644
+--- a/requests/adapters.py
++++ b/requests/adapters.py
+@@ -28,6 +28,7 @@ from urllib3.exceptions import ReadTimeoutError
+ from urllib3.exceptions import SSLError as _SSLError
+ from urllib3.exceptions import ResponseError
+ from urllib3.exceptions import LocationValueError
++from urllib3.exceptions import LocationParseError
+ 
+ from .models import Response
+ from .compat import urlparse, basestring
+@@ -437,7 +438,8 @@ class HTTPAdapter(BaseAdapter):
+ 
+         try:
+             if not chunked:
+-                resp = conn.urlopen(
++                try:
++                    resp = conn.urlopen(
+                     method=request.method,
+                     url=url,
+                     body=request.body,
+@@ -448,7 +450,11 @@ class HTTPAdapter(BaseAdapter):
+                     decode_content=False,
+                     retries=self.max_retries,
+                     timeout=timeout
+-                )
++                    )
++                except LocationParseError as e:
++                    if 'label empty or too long' in str(e):
++                        raise InvalidURL('URL has an invalid label.')
++                    raise
+ 
+             # Send the request.
+             else:
+diff --git a/requests/models.py b/requests/models.py
+index e7d292d5..264b219d 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -383,6 +383,9 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         try:
+             scheme, auth, host, port, path, query, fragment = parse_url(url)
+         except LocationParseError as e:
++            print("Caught LocationParseError:", e)
++            if 'label empty or too long' in str(e):
++                raise InvalidURL('URL has an invalid label.')
+             raise InvalidURL(*e.args)
+ 
+         if not scheme:
+diff --git a/test_parse_url.py b/test_parse_url.py
+new file mode 100644
+index 00000000..593ce55a
+--- /dev/null
++++ b/test_parse_url.py
+@@ -0,0 +1,8 @@
++from urllib3.util import parse_url
++from urllib3.exceptions import LocationParseError
++
++try:
++    parse_url("http://.example.com")
++    print("No exception raised")
++except Exception as e:
++    print(type(e).__name__, e)

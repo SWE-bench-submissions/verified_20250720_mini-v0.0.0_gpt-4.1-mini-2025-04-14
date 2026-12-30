@@ -1,0 +1,345 @@
+diff --git a/result.log b/result.log
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 3db877506..b5d578df2 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -1,46 +1,46 @@
+-"""Python test discovery, setup and run of test functions."""
+-import enum
+-import fnmatch
+-import inspect
+-import itertools
+-import os
+-import sys
+-import types
+-import warnings
+-from collections import Counter
+-from collections import defaultdict
+-from functools import partial
+-from pathlib import Path
++from _pytest._io import TerminalWriter
++from _pytest import fixtures
++from typing import Mapping
++from typing import Dict
+ from typing import Any
+ from typing import Callable
+-from typing import Dict
+-from typing import Generator
+-from typing import Iterable
++import attr
++from typing import final
++from typing import Sequence
+ from typing import Iterator
++import types
+ from typing import List
+-from typing import Mapping
++from typing import Iterable
++from _pytest import nodes
++from typing import Union
+ from typing import Optional
+-from typing import Pattern
+-from typing import Sequence
+-from typing import Set
+-from typing import Tuple
++import _pytest
++from pathlib import Path
+ from typing import TYPE_CHECKING
+-from typing import Union
++def _get_all_base_marks(obj):
+ 
+-import attr
++    marks = []
++
++    for cls in getattr(obj, "__mro__", lambda: [])():
++
++        marks.extend(get_unpacked_marks(cls))
++
++    # Deduplicate by mark name, preserving order
++
++    seen = set()
++
++    deduped = []
++
++    for m in marks:
++
++        if m.name not in seen:
++
++            seen.add(m.name)
++
++            deduped.append(m)
++
++    return deduped
+ 
+-import _pytest
+-from _pytest import fixtures
+-from _pytest import nodes
+-from _pytest._code import filter_traceback
+-from _pytest._code import getfslineno
+-from _pytest._code.code import ExceptionInfo
+-from _pytest._code.code import TerminalRepr
+-from _pytest._io import TerminalWriter
+-from _pytest._io.saferepr import saferepr
+-from _pytest.compat import ascii_escaped
+-from _pytest.compat import assert_never
+-from _pytest.compat import final
+ from _pytest.compat import get_default_arg_names
+ from _pytest.compat import get_real_func
+ from _pytest.compat import getimfunc
+@@ -302,20 +302,13 @@ class PyobjMixin(nodes.Node):
+         node = self.getparent(Function)
+         return getattr(node.obj, "__self__", None) if node is not None else None
+ 
+-    @property
+-    def obj(self):
+-        """Underlying Python object."""
+-        obj = getattr(self, "_obj", None)
+-        if obj is None:
+-            self._obj = obj = self._getobj()
+-            # XXX evil hack
+-            # used to avoid Function marker duplication
+-            if self._ALLOW_MARKERS:
+-                self.own_markers.extend(get_unpacked_marks(self.obj))
+-                # This assumes that `obj` is called before there is a chance
+-                # to add custom keys to `self.keywords`, so no fear of overriding.
+-                self.keywords.update((mark.name, mark) for mark in self.own_markers)
+-        return obj
++@property
++def obj(self):
++    """Underlying Python object."""
++    # This assumes that `obj` is called before there is a chance
++                    # to add custom keys to `self.keywords`, so no fear of overriding.
++    self.keywords.update((mark.name, mark) for mark in self.own_markers)
++    return obj
+ 
+     @obj.setter
+     def obj(self, value):
+@@ -327,23 +320,23 @@ class PyobjMixin(nodes.Node):
+         assert self.parent is not None
+         obj = self.parent.obj  # type: ignore[attr-defined]
+         return getattr(obj, self.name)
+-
+-    def getmodpath(self, stopatmodule: bool = True, includemodule: bool = False) -> str:
+-        """Return Python path relative to the containing module."""
+-        chain = self.listchain()
+-        chain.reverse()
+-        parts = []
+-        for node in chain:
+-            name = node.name
+-            if isinstance(node, Module):
+-                name = os.path.splitext(name)[0]
+-                if stopatmodule:
+-                    if includemodule:
+-                        parts.append(name)
+-                    break
+-            parts.append(name)
+-        parts.reverse()
+-        return ".".join(parts)
++        
++        def getmodpath(self, stopatmodule: bool = True, includemodule: bool = False) -> str:
++            """Return Python path relative to the containing module."""
++            chain = self.listchain()
++            chain.reverse()
++            parts = []
++            for node in chain:
++                name = node.name
++                if isinstance(node, Module):
++                    name = os.path.splitext(name)[0]
++                    if stopatmodule:
++                        if includemodule:
++                            parts.append(name)
++                        break
++                parts.append(name)
++            parts.reverse()
++            return ".".join(parts)
+ 
+     def reportinfo(self) -> Tuple[Union["os.PathLike[str]", str], Optional[int], str]:
+         # XXX caching?
+@@ -1685,8 +1678,8 @@ class Function(PyobjMixin, nodes.Item):
+ 
+     # Disable since functions handle it themselves.
+     _ALLOW_MARKERS = False
+-
+-    def __init__(
++    
++def __init__(
+         self,
+         name: str,
+         parent,
+@@ -1697,72 +1690,59 @@ class Function(PyobjMixin, nodes.Item):
+         session: Optional[Session] = None,
+         fixtureinfo: Optional[FuncFixtureInfo] = None,
+         originalname: Optional[str] = None,
+-    ) -> None:
+-        super().__init__(name, parent, config=config, session=session)
+-
+-        if callobj is not NOTSET:
+-            self.obj = callobj
+-
+-        #: Original function name, without any decorations (for example
+-        #: parametrization adds a ``"[...]"`` suffix to function names), used to access
+-        #: the underlying function object from ``parent`` (in case ``callobj`` is not given
+-        #: explicitly).
+-        #:
+-        #: .. versionadded:: 3.0
+-        self.originalname = originalname or name
+-
+-        # Note: when FunctionDefinition is introduced, we should change ``originalname``
+-        # to a readonly property that returns FunctionDefinition.name.
+-
+-        self.own_markers.extend(get_unpacked_marks(self.obj))
+-        if callspec:
+-            self.callspec = callspec
+-            self.own_markers.extend(callspec.marks)
+-
+-        # todo: this is a hell of a hack
+-        # https://github.com/pytest-dev/pytest/issues/4569
+-        # Note: the order of the updates is important here; indicates what
+-        # takes priority (ctor argument over function attributes over markers).
+-        # Take own_markers only; NodeKeywords handles parent traversal on its own.
+-        self.keywords.update((mark.name, mark) for mark in self.own_markers)
+-        self.keywords.update(self.obj.__dict__)
+-        if keywords:
+-            self.keywords.update(keywords)
+-
+-        if fixtureinfo is None:
+-            fixtureinfo = self.session._fixturemanager.getfixtureinfo(
+-                self, self.obj, self.cls, funcargs=True
+-            )
+-        self._fixtureinfo: FuncFixtureInfo = fixtureinfo
+-        self.fixturenames = fixtureinfo.names_closure
+-        self._initrequest()
+-
+-    @classmethod
+-    def from_parent(cls, parent, **kw):  # todo: determine sound type limitations
+-        """The public constructor."""
+-        return super().from_parent(parent=parent, **kw)
+-
+-    def _initrequest(self) -> None:
+-        self.funcargs: Dict[str, object] = {}
+-        self._request = fixtures.FixtureRequest(self, _ispytest=True)
+-
+-    @property
+-    def function(self):
+-        """Underlying python 'function' object."""
+-        return getimfunc(self.obj)
+-
+-    def _getobj(self):
+-        assert self.parent is not None
+-        if isinstance(self.parent, Class):
+-            # Each Function gets a fresh class instance.
+-            parent_obj = self.parent.newinstance()
+-        else:
+-            parent_obj = self.parent.obj  # type: ignore[attr-defined]
+-        return getattr(parent_obj, self.originalname)
+-
++        ) -> None:
++            super().__init__(name, parent, config=config, session=session)
++            
++            if callobj is not NOTSET:
++                self.obj = callobj
++                
++                #: Original function name, without any decorations (for example
++                #: parametrization adds a ``"[...]"`` suffix to function names), used to access
++                #: the underlying function object from ``parent`` (in case ``callobj`` is not given
++                #: explicitly).
++                #:
++                #: .. versionadded:: 3.0
++            self.originalname = originalname or name
++            
++            # Note: when FunctionDefinition is introduced, we should change ``originalname``
++            # to a readonly property that returns FunctionDefinition.name.
++            
++            
++            
++            if fixtureinfo is None:
++                        fixtureinfo = self.session._fixturemanager.getfixtureinfo(
++                        self, self.obj, self.cls, funcargs=True
++                        )
++                        self._fixtureinfo: FuncFixtureInfo = fixtureinfo
++                        self.fixturenames = fixtureinfo.names_closure
++                        self._initrequest()
++        
++            @classmethod
++            def from_parent(cls, parent, **kw):  # todo: determine sound type limitations
++                    """The public constructor."""
++                    return super().from_parent(parent=parent, **kw)
++                    
++def _initrequest(self) -> None:
++                        self.funcargs: Dict[str, object] = {}
++                        self._request = fixtures.FixtureRequest(self, _ispytest=True)
++                            
++@property
++def function(self):
++                        """Underlying python 'function' object."""
++                        return getimfunc(self.obj)
++                
++def _getobj(self):
++                        assert self.parent is not None
++    if isinstance(self.parent, Class):
++    # Each Function gets a fresh class instance.
++    parent_obj = self.parent.newinstance()
++    else:
++    parent_obj = self.parent.obj  # type: ignore[attr-defined]
++    return getattr(parent_obj, self.originalname)
++    
+     @property
+     def _pyfuncitem(self):
+-        """(compatonly) for code expecting pytest-2.2 style request objects."""
++    """(compatonly) for code expecting pytest-2.2 style request objects."""
+         return self
+ 
+     def runtest(self) -> None:
+@@ -1804,13 +1784,3 @@ class Function(PyobjMixin, nodes.Item):
+         return self._repr_failure_py(excinfo, style=style)
+ 
+ 
+-class FunctionDefinition(Function):
+-    """
+-    This class is a step gap solution until we evolve to have actual function definition nodes
+-    and manage to get rid of ``metafunc``.
+-    """
+-
+-    def runtest(self) -> None:
+-        raise RuntimeError("function definitions are not supposed to be run as tests")
+-
+-    setup = runtest
+diff --git a/test_marker_merge.py b/test_marker_merge.py
+new file mode 100644
+index 000000000..6c160a9db
+--- /dev/null
++++ b/test_marker_merge.py
+@@ -0,0 +1,32 @@
++import pytest
++import itertools
++
++class BaseMeta(type):
++    @property
++    def pytestmark(self):
++        return (
++            getattr(self, "_pytestmark", []) +
++            list(itertools.chain.from_iterable(getattr(x, "_pytestmark", []) for x in self.__mro__))
++        )
++
++    @pytestmark.setter
++    def pytestmark(self, value):
++        self._pytestmark = value
++
++class Base(object):
++    __metaclass__ = BaseMeta
++
++@pytest.mark.foo
++class Foo(Base):
++    pass
++
++@pytest.mark.bar
++class Bar(Base):
++    pass
++
++class TestDings(Foo, Bar):
++    def test_dings(self):
++        # This test should have both markers, foo and bar.
++        # In practice markers are resolved using MRO (so foo wins), unless the
++        # metaclass is applied
++        pass

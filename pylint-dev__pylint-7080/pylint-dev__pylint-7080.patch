@@ -1,0 +1,2921 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 85cd8311a7..34ab83f7ef 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -169,6 +169,99 @@ class NamedValuesListIterable(ValuesListIterable):
+ 
+ 
+ class FlatValuesListIterable(BaseIterable):
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        pass
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++
+     """
+     Iterable returned by QuerySet.values_list(flat=True) that yields single
+     values.
+@@ -181,10 +274,28 @@ class FlatValuesListIterable(BaseIterable):
+             yield row[0]
+ 
+ 
+-class QuerySet:
+-    """Represent a lazy database lookup for a set of objects."""
+-
+     def __init__(self, model=None, query=None, using=None, hints=None):
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++
++    pass
++
++
+         self.model = model
+         self._db = using
+         self._hints = hints or {}
+@@ -200,14 +311,6 @@ class QuerySet:
+         self._defer_next_filter = False
+         self._deferred_filter = None
+ 
+-    @property
+-    def query(self):
+-        if self._deferred_filter:
+-            negate, args, kwargs = self._deferred_filter
+-            self._filter_or_exclude_inplace(negate, args, kwargs)
+-            self._deferred_filter = None
+-        return self._query
+-
+     @query.setter
+     def query(self, value):
+         if value.values_select:
+@@ -1214,28 +1317,6 @@ class QuerySet:
+     # PUBLIC INTROSPECTION ATTRIBUTES #
+     ###################################
+ 
+-    @property
+-    def ordered(self):
+-        """
+-        Return True if the QuerySet is ordered -- i.e. has an order_by()
+-        clause or a default ordering on the model (or is empty).
+-        """
+-        if isinstance(self, EmptyQuerySet):
+-            return True
+-        if self.query.extra_order_by or self.query.order_by:
+-            return True
+-        elif self.query.default_ordering and self.query.get_meta().ordering:
+-            return True
+-        else:
+-            return False
+-
+-    @property
+-    def db(self):
+-        """Return the database used if this query is executed now."""
+-        if self._for_write:
+-            return self._db or router.db_for_write(self.model, **self._hints)
+-        return self._db or router.db_for_read(self.model, **self._hints)
+-
+     ###################
+     # PRIVATE METHODS #
+     ###################
+@@ -1508,11 +1589,6 @@ class RawQuerySet:
+     def __getitem__(self, k):
+         return list(self)[k]
+ 
+-    @property
+-    def db(self):
+-        """Return the database used if this query is executed now."""
+-        return self._db or router.db_for_read(self.model, **self._hints)
+-
+     def using(self, alias):
+         """Select the database this RawQuerySet should execute against."""
+         return RawQuerySet(
+@@ -1973,9 +2049,2688 @@ class RelatedPopulator:
+ 
+ 
+ def get_related_populators(klass_info, select, db):
++
++
+     iterators = []
+     related_klass_infos = klass_info.get('related_klass_infos', [])
+     for rel_klass_info in related_klass_infos:
+         rel_cls = RelatedPopulator(rel_klass_info, select, db)
+         iterators.append(rel_cls)
+     return iterators
++
++
++class QuerySet:
++    """Represent a lazy database lookup for a set of objects."""
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
++class FlatValuesListIterable(BaseIterable):
++    """
++    Iterable returned by QuerySet.values_list(flat=True) that yields single
++    values.
++    """
++
++    def __iter__(self):
++        queryset = self.queryset
++        compiler = queryset.query.get_compiler(queryset.db)
++        for row in compiler.results_iter(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size):
++            yield row[0]
++
++    def __init__(self, model=None, query=None, using=None, hints=None):
++        self.model = model
++        self._db = using
++        self._hints = hints or {}
++        self._query = query or sql.Query(self.model)
++        self._result_cache = None
++        self._sticky_filter = False
++        self._for_write = False
++        self._prefetch_related_lookups = ()
++        self._prefetch_done = False
++        self._known_related_objects = {}  # {rel_field: {pk: rel_obj}}
++        self._iterable_class = ModelIterable
++        self._fields = None
++        self._defer_next_filter = False
++        self._deferred_filter = None
++
++    @property
++    def ordered(self):
++        """
++        Return True if the QuerySet is ordered -- i.e. has an order_by()
++        clause or a default ordering on the model (or is empty).
++        """
++        if isinstance(self, EmptyQuerySet):
++            return True
++        if self.query.group_by is not None:
++            return False
++        if self.query.extra_order_by or self.query.order_by:
++            return True
++        elif self.query.default_ordering and self.query.get_meta().ordering:
++            return True
++        else:
++            return False
+diff --git a/test_ordered_property.py b/test_ordered_property.py
+new file mode 100644
+index 0000000000..2f6b47dd61
+--- /dev/null
++++ b/test_ordered_property.py
+@@ -0,0 +1,34 @@
++import django
++from django.conf import settings
++from django.db import models
++from django.db.models import Count
++
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.postgresql',
++            'NAME': 'testdb',
++            'USER': 'testuser',
++            'PASSWORD': 'testpass',
++            'HOST': 'localhost',
++            'PORT': '5432',
++        }
++    },
++    INSTALLED_APPS=['__main__'],
++)
++django.setup()
++
++class Foo(models.Model):
++    uuid = models.UUIDField(primary_key=True)
++    name = models.CharField(max_length=100)
++
++    class Meta:
++        ordering = ['name']
++
++qs = Foo.objects.all()
++print("qs SQL:", str(qs.query))
++print("qs.ordered:", qs.ordered)
++
++qs2 = Foo.objects.annotate(Count('pk')).all()
++print("qs2 SQL:", str(qs2.query))
++print("qs2.ordered:", qs2.ordered)

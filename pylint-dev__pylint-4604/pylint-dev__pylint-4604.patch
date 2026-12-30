@@ -1,0 +1,124 @@
+diff --git a/django/db/backends/sqlite3/schema.py b/django/db/backends/sqlite3/schema.py
+index 6752a8e3c0..80fa3e8bc0 100644
+--- a/django/db/backends/sqlite3/schema.py
++++ b/django/db/backends/sqlite3/schema.py
+@@ -327,7 +327,7 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         # Fields with default values cannot by handled by ALTER TABLE ADD
+         # COLUMN statement because DROP DEFAULT is not supported in
+         # ALTER TABLE.
+-        if not field.null or self.effective_default(field) is not None:
++        if not field.null or self.effective_default(field) is not None or field.unique:
+             self._remake_table(model, create_field=field)
+         else:
+             super().add_field(model, field)
+diff --git a/testproject/manage.py b/testproject/manage.py
+new file mode 100755
+index 0000000000..ea2d201ff6
+--- /dev/null
++++ b/testproject/manage.py
+@@ -0,0 +1,11 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "testproject.settings")
++    try:
++        from django.core.management import execute_from_command_line
++    except ImportError as exc:
++        raise ImportError("Couldn't import Django.") from exc
++    execute_from_command_line(sys.argv)
+diff --git a/testproject/testapp/__init__.py b/testproject/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/migrations/0001_initial.py b/testproject/testapp/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..9475329138
+--- /dev/null
++++ b/testproject/testapp/migrations/0001_initial.py
+@@ -0,0 +1,14 @@
++from django.db import migrations, models
++class Migration(migrations.Migration):
++    initial = True
++    dependencies = []
++    operations = [
++        migrations.CreateModel(
++            name="AccessToken",
++            fields=[("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID"))],
++        ),
++        migrations.CreateModel(
++            name='RefreshToken',
++            fields=[('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID'))],
++        ),
++    ]
+diff --git a/testproject/testapp/migrations/0002_add_onetoone.py b/testproject/testapp/migrations/0002_add_onetoone.py
+new file mode 100644
+index 0000000000..3b328575a7
+--- /dev/null
++++ b/testproject/testapp/migrations/0002_add_onetoone.py
+@@ -0,0 +1,20 @@
++from django.db import migrations, models
++import django.db.models.deletion
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++    operations = [
++        migrations.AddField(
++            model_name='accesstoken',
++            name='source_refresh_token',
++            field=models.OneToOneField(
++                to='testapp.RefreshToken',
++                null=True,
++                blank=True,
++                on_delete=django.db.models.deletion.SET_NULL,
++                related_name='refreshed_access_token',
++            ),
++        ),
++    ]
+diff --git a/testproject/testapp/migrations/__init__.py b/testproject/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/models.py b/testproject/testapp/models.py
+new file mode 100644
+index 0000000000..a216b1c364
+--- /dev/null
++++ b/testproject/testapp/models.py
+@@ -0,0 +1,13 @@
++from django.db import models
++
++class RefreshToken(models.Model):
++    pass
++
++class AccessToken(models.Model):
++    source_refresh_token = models.OneToOneField(
++        RefreshToken,
++        null=True,
++        blank=True,
++        on_delete=models.SET_NULL,
++        related_name="refreshed_access_token"
++    )
+diff --git a/testproject/testproject/__init__.py b/testproject/testproject/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testproject/settings.py b/testproject/testproject/settings.py
+new file mode 100644
+index 0000000000..aa8c6c9fb5
+--- /dev/null
++++ b/testproject/testproject/settings.py
+@@ -0,0 +1,14 @@
++SECRET_KEY = 'fake-key'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'testapp',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++MIGRATION_MODULES = {
++    'testapp': 'testapp.migrations',
++}

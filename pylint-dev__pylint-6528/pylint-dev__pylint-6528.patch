@@ -1,0 +1,114 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 8642e1f151..e48f814306 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -650,6 +650,7 @@ class OuterRef(F):
+     def relabeled_clone(self, relabels):
+         return self
+ 
++@deconstructible(path="django.db.models.Func")
+ 
+ class Func(SQLiteNumericMixin, Expression):
+     """An SQL function call."""
+@@ -729,6 +730,7 @@ class Func(SQLiteNumericMixin, Expression):
+         copy.source_expressions = self.source_expressions[:]
+         copy.extra = self.extra.copy()
+         return copy
++@deconstructible(path="django.db.models.Value")
+ 
+ 
+ class Value(SQLiteNumericMixin, Expression):
+@@ -806,6 +808,7 @@ class Value(SQLiteNumericMixin, Expression):
+     def empty_result_set_value(self):
+         return self.value
+ 
++@deconstructible(path="django.db.models.RawSQL")
+ 
+ class RawSQL(Expression):
+     def __init__(self, sql, params, output_field=None):
+@@ -840,6 +843,7 @@ class Star(Expression):
+ 
+     def as_sql(self, compiler, connection):
+         return '*', []
++@deconstructible(path="django.db.models.Col")
+ 
+ 
+ class Col(Expression):
+@@ -869,14 +873,14 @@ class Col(Expression):
+             return self
+         return self.__class__(relabels.get(self.alias, self.alias), self.target, self.output_field)
+ 
+-    def get_group_by_cols(self, alias=None):
+-        return [self]
++def get_group_by_cols(self, alias=None):
++return [self]
+ 
+-    def get_db_converters(self, connection):
+-        if self.target == self.output_field:
+-            return self.output_field.get_db_converters(connection)
+-        return (self.output_field.get_db_converters(connection) +
+-                self.target.get_db_converters(connection))
++def get_db_converters(self, connection):
++if self.target == self.output_field:
++return self.output_field.get_db_converters(connection)
++return (self.output_field.get_db_converters(connection) +
++self.target.get_db_converters(connection))
+ 
+ 
+ class Ref(Expression):
+@@ -979,6 +983,7 @@ class ExpressionWrapper(SQLiteNumericMixin, Expression):
+         return super().get_group_by_cols()
+ 
+     def as_sql(self, compiler, connection):
++@deconstructible(path="django.db.models.When")
+         return compiler.compile(self.expression)
+ 
+     def __repr__(self):
+@@ -1047,6 +1052,7 @@ class When(Expression):
+     def get_group_by_cols(self, alias=None):
+         # This is not a complete expression and cannot be used in GROUP BY.
+         cols = []
++@deconstructible(path="django.db.models.Case")
+         for source in self.get_source_expressions():
+             cols.extend(source.get_group_by_cols())
+         return cols
+@@ -1219,6 +1225,7 @@ class Exists(Subquery):
+     def select_format(self, compiler, sql, params):
+         # Wrap EXISTS() with a CASE WHEN expression if a database backend
+         # (e.g. Oracle) doesn't support boolean expression in SELECT or GROUP
++@deconstructible(path="django.db.models.OrderBy")
+         # BY list.
+         if not compiler.connection.features.supports_boolean_expr_in_select_clause:
+             sql = 'CASE WHEN {} THEN 1 ELSE 0 END'.format(sql)
+@@ -1300,6 +1307,7 @@ class OrderBy(Expression):
+             self.nulls_last = not self.nulls_last
+         return self
+ 
++@deconstructible(path="django.db.models.Window")
+     def asc(self):
+         self.descending = False
+ 
+diff --git a/test_deconstruct.py b/test_deconstruct.py
+new file mode 100644
+index 0000000000..2fb2073909
+--- /dev/null
++++ b/test_deconstruct.py
+@@ -0,0 +1,18 @@
++from django.db.models import F, Func, Value, RawSQL, Col, Ref, When, Case, OrderBy, Window
++
++expressions = [
++    F('field'),
++    Func(),
++    Value(1),
++    RawSQL('SELECT 1', []),
++    Col('alias', 'col', None),
++    Ref('ref'),
++    When(condition=True, then=1),
++    Case(),
++    OrderBy('field'),
++    Window(),
++]
++
++for expr in expressions:
++    path, args, kwargs = expr.deconstruct()
++    print(f"{expr.__class__.__name__}: {path}")
