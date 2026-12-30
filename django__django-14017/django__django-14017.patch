@@ -1,0 +1,1048 @@
+diff --git a/django/contrib/admin/sites.py b/django/contrib/admin/sites.py
+index 59a4a0364d..74ef4c491e 100644
+--- a/django/contrib/admin/sites.py
++++ b/django/contrib/admin/sites.py
+@@ -420,7 +420,7 @@ class AdminSite:
+     def catch_all_view(self, request, url):
+         if settings.APPEND_SLASH and not url.endswith('/'):
+             urlconf = getattr(request, 'urlconf', None)
+-            path = '%s/' % request.path_info
++            path = '%s/' % request.path
+             try:
+                 match = resolve(path, urlconf)
+             except Resolver404:
+diff --git a/tests/admin_views/models.py b/tests/admin_views/models.py
+index 36a8423c41..7cead074e7 100644
+--- a/tests/admin_views/models.py
++++ b/tests/admin_views/models.py
+@@ -14,6 +14,10 @@ from django.db import models
+ 
+ 
+ class Section(models.Model):
++    class Meta:
++        app_label = "admin_views"
++    class Meta:
++        app_label = "admin_views"
+     """
+     A simple section that links to articles, to test linking to related items
+     in admin views.
+@@ -32,6 +36,8 @@ class Section(models.Model):
+ 
+ 
+ class Article(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     A simple article to test admin views. Test backwards compatibility.
+     """
+@@ -64,6 +70,8 @@ class Article(models.Model):
+ 
+ 
+ class Book(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     A simple book that has chapters.
+     """
+@@ -74,6 +82,8 @@ class Book(models.Model):
+ 
+ 
+ class Promo(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100, verbose_name='¿Name?')
+     book = models.ForeignKey(Book, models.CASCADE)
+     author = models.ForeignKey(User, models.SET_NULL, blank=True, null=True)
+@@ -83,11 +93,16 @@ class Promo(models.Model):
+ 
+ 
+ class Chapter(models.Model):
++    class Meta:
++        app_label = "admin_views"
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100, verbose_name='¿Title?')
+     content = models.TextField()
+     book = models.ForeignKey(Book, models.CASCADE)
+ 
+     class Meta:
++        app_label = "admin_views"
+         # Use a utf-8 bytestring to ensure it works (see #11710)
+         verbose_name = '¿Chapter?'
+ 
+@@ -96,6 +111,8 @@ class Chapter(models.Model):
+ 
+ 
+ class ChapterXtra1(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     chap = models.OneToOneField(Chapter, models.CASCADE, verbose_name='¿Chap?')
+     xtra = models.CharField(max_length=100, verbose_name='¿Xtra?')
+     guest_author = models.ForeignKey(User, models.SET_NULL, blank=True, null=True)
+@@ -105,6 +122,8 @@ class ChapterXtra1(models.Model):
+ 
+ 
+ class ChapterXtra2(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     chap = models.OneToOneField(Chapter, models.CASCADE, verbose_name='¿Chap?')
+     xtra = models.CharField(max_length=100, verbose_name='¿Xtra?')
+ 
+@@ -113,15 +132,21 @@ class ChapterXtra2(models.Model):
+ 
+ 
+ class RowLevelChangePermissionModel(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100, blank=True)
+ 
+ 
+ class CustomArticle(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     content = models.TextField()
+     date = models.DateTimeField()
+ 
+ 
+ class ModelWithStringPrimaryKey(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     string_pk = models.CharField(max_length=255, primary_key=True)
+ 
+     def __str__(self):
+@@ -132,6 +157,8 @@ class ModelWithStringPrimaryKey(models.Model):
+ 
+ 
+ class Color(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     value = models.CharField(max_length=10)
+     warm = models.BooleanField(default=False)
+ 
+@@ -142,10 +169,15 @@ class Color(models.Model):
+ # we replicate Color to register with another ModelAdmin
+ class Color2(Color):
+     class Meta:
++        app_label = "admin_views"
++    class Meta:
++        app_label = "admin_views"
+         proxy = True
+ 
+ 
+ class Thing(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=20)
+     color = models.ForeignKey(Color, models.CASCADE, limit_choices_to={'warm': True})
+     pub_date = models.DateField(blank=True, null=True)
+@@ -155,6 +187,8 @@ class Thing(models.Model):
+ 
+ 
+ class Actor(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=50)
+     age = models.IntegerField()
+     title = models.CharField(max_length=50, null=True, blank=True)
+@@ -164,6 +198,8 @@ class Actor(models.Model):
+ 
+ 
+ class Inquisition(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     expected = models.BooleanField(default=False)
+     leader = models.ForeignKey(Actor, models.CASCADE)
+     country = models.CharField(max_length=20)
+@@ -173,6 +209,8 @@ class Inquisition(models.Model):
+ 
+ 
+ class Sketch(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100)
+     inquisition = models.ForeignKey(
+         Inquisition,
+@@ -209,6 +247,8 @@ def today_callable_q():
+ 
+ 
+ class Character(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     username = models.CharField(max_length=100)
+     last_action = models.DateTimeField()
+ 
+@@ -217,6 +257,8 @@ class Character(models.Model):
+ 
+ 
+ class StumpJoke(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     variation = models.CharField(max_length=100)
+     most_recently_fooled = models.ForeignKey(
+         Character,
+@@ -231,6 +273,8 @@ class StumpJoke(models.Model):
+ 
+ 
+ class Fabric(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     NG_CHOICES = (
+         ('Textured', (
+             ('x', 'Horizontal'),
+@@ -242,6 +286,8 @@ class Fabric(models.Model):
+ 
+ 
+ class Person(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     GENDER_CHOICES = (
+         (1, "Male"),
+         (2, "Female"),
+@@ -256,6 +302,8 @@ class Person(models.Model):
+ 
+ 
+ class Persona(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     A simple persona associated with accounts, to test inlining of related
+     accounts which inherit from a common accounts class.
+@@ -267,6 +315,8 @@ class Persona(models.Model):
+ 
+ 
+ class Account(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     A simple, generic account encapsulating the information shared by all
+     types of accounts.
+@@ -280,16 +330,22 @@ class Account(models.Model):
+ 
+ 
+ class FooAccount(Account):
++    class Meta:
++        app_label = "admin_views"
+     """A service-specific account of type Foo."""
+     servicename = 'foo'
+ 
+ 
+ class BarAccount(Account):
++    class Meta:
++        app_label = "admin_views"
+     """A service-specific account of type Bar."""
+     servicename = 'bar'
+ 
+ 
+ class Subscriber(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(blank=False, max_length=80)
+     email = models.EmailField(blank=False, max_length=175)
+ 
+@@ -298,30 +354,44 @@ class Subscriber(models.Model):
+ 
+ 
+ class ExternalSubscriber(Subscriber):
++    class Meta:
++        app_label = "admin_views"
+     pass
+ 
+ 
+ class OldSubscriber(Subscriber):
++    class Meta:
++        app_label = "admin_views"
+     pass
+ 
+ 
+ class Media(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=60)
+ 
+ 
+ class Podcast(Media):
+-    release_date = models.DateField()
++    class Meta:
++        app_label = "admin_views"
++        app_label = "admin_views"
++        ordering = ("release_date",)  # overridden in PodcastAdmin
+ 
+     class Meta:
++        app_label = "admin_views"
+         ordering = ('release_date',)  # overridden in PodcastAdmin
+ 
+ 
+ class Vodcast(Media):
++        class Meta:
++            app_label = "admin_views"
+     media = models.OneToOneField(Media, models.CASCADE, primary_key=True, parent_link=True)
+     released = models.BooleanField(default=False)
+ 
+ 
+ class Parent(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=128)
+ 
+     def clean(self):
+@@ -330,6 +400,8 @@ class Parent(models.Model):
+ 
+ 
+ class Child(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     parent = models.ForeignKey(Parent, models.CASCADE, editable=False)
+     name = models.CharField(max_length=30, blank=True)
+ 
+@@ -339,6 +411,8 @@ class Child(models.Model):
+ 
+ 
+ class PKChild(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Used to check autocomplete to_field resolution when ForeignKey is PK.
+     """
+@@ -353,10 +427,14 @@ class PKChild(models.Model):
+ 
+ 
+ class Toy(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     child = models.ForeignKey(PKChild, models.CASCADE)
+ 
+ 
+ class EmptyModel(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     def __str__(self):
+         return "Primary key = %s" % self.id
+ 
+@@ -365,16 +443,22 @@ temp_storage = FileSystemStorage(tempfile.mkdtemp())
+ 
+ 
+ class Gallery(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+ 
+ 
+ class Picture(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+     image = models.FileField(storage=temp_storage, upload_to='test_upload')
+     gallery = models.ForeignKey(Gallery, models.CASCADE, related_name="pictures")
+ 
+ 
+ class Language(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     iso = models.CharField(max_length=5, primary_key=True)
+     name = models.CharField(max_length=50)
+     english_name = models.CharField(max_length=50)
+@@ -389,10 +473,14 @@ class Language(models.Model):
+ 
+ # a base class for Recommender and Recommendation
+ class Title(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     pass
+ 
+ 
+ class TitleTranslation(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.ForeignKey(Title, models.CASCADE)
+     text = models.CharField(max_length=100)
+ 
+@@ -406,33 +494,45 @@ class Recommendation(Title):
+ 
+ 
+ class Collector(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+ 
+ 
+ class Widget(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     owner = models.ForeignKey(Collector, models.CASCADE)
+     name = models.CharField(max_length=100)
+ 
+ 
+ class DooHickey(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     code = models.CharField(max_length=10, primary_key=True)
+     owner = models.ForeignKey(Collector, models.CASCADE)
+     name = models.CharField(max_length=100)
+ 
+ 
+ class Grommet(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     code = models.AutoField(primary_key=True)
+     owner = models.ForeignKey(Collector, models.CASCADE)
+     name = models.CharField(max_length=100)
+ 
+ 
+ class Whatsit(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     index = models.IntegerField(primary_key=True)
+     owner = models.ForeignKey(Collector, models.CASCADE)
+     name = models.CharField(max_length=100)
+ 
+ 
+ class Doodad(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+ 
+ 
+@@ -442,6 +542,8 @@ class FancyDoodad(Doodad):
+ 
+ 
+ class Category(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     collector = models.ForeignKey(Collector, models.CASCADE)
+     order = models.PositiveIntegerField()
+ 
+@@ -457,6 +559,8 @@ def link_posted_default():
+ 
+ 
+ class Link(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     posted = models.DateField(default=link_posted_default)
+     url = models.URLField()
+     post = models.ForeignKey("Post", models.CASCADE)
+@@ -464,18 +568,24 @@ class Link(models.Model):
+ 
+ 
+ class PrePopulatedPost(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100)
+     published = models.BooleanField(default=False)
+     slug = models.SlugField()
+ 
+ 
+ class PrePopulatedSubPost(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     post = models.ForeignKey(PrePopulatedPost, models.CASCADE)
+     subtitle = models.CharField(max_length=100)
+     subslug = models.SlugField()
+ 
+ 
+ class Post(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100, help_text='Some help text for the title (with Unicode ŠĐĆŽćžšđ)')
+     content = models.TextField(help_text='Some help text for the content (with Unicode ŠĐĆŽćžšđ)')
+     readonly_content = models.TextField()
+@@ -497,6 +607,8 @@ class FieldOverridePost(Post):
+ 
+ 
+ class Gadget(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+ 
+     def __str__(self):
+@@ -504,6 +616,8 @@ class Gadget(models.Model):
+ 
+ 
+ class Villain(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+ 
+     def __str__(self):
+@@ -515,6 +629,8 @@ class SuperVillain(Villain):
+ 
+ 
+ class FunkyTag(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     "Because we all know there's only one real use case for GFKs."
+     name = models.CharField(max_length=25)
+     content_type = models.ForeignKey(ContentType, models.CASCADE)
+@@ -526,6 +642,8 @@ class FunkyTag(models.Model):
+ 
+ 
+ class Plot(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+     team_leader = models.ForeignKey(Villain, models.CASCADE, related_name='lead_plots')
+     contact = models.ForeignKey(Villain, models.CASCADE, related_name='contact_plots')
+@@ -536,6 +654,8 @@ class Plot(models.Model):
+ 
+ 
+ class PlotDetails(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     details = models.CharField(max_length=100)
+     plot = models.OneToOneField(Plot, models.CASCADE, null=True, blank=True)
+ 
+@@ -549,6 +669,8 @@ class PlotProxy(Plot):
+ 
+ 
+ class SecretHideout(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """ Secret! Not registered with the admin! """
+     location = models.CharField(max_length=100)
+     villain = models.ForeignKey(Villain, models.CASCADE)
+@@ -558,6 +680,8 @@ class SecretHideout(models.Model):
+ 
+ 
+ class SuperSecretHideout(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """ Secret! Not registered with the admin! """
+     location = models.CharField(max_length=100)
+     supervillain = models.ForeignKey(SuperVillain, models.CASCADE)
+@@ -567,6 +691,8 @@ class SuperSecretHideout(models.Model):
+ 
+ 
+ class Bookmark(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=60)
+     tag = GenericRelation(FunkyTag, related_query_name='bookmark')
+ 
+@@ -575,6 +701,8 @@ class Bookmark(models.Model):
+ 
+ 
+ class CyclicOne(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=25)
+     two = models.ForeignKey('CyclicTwo', models.CASCADE)
+ 
+@@ -583,6 +711,8 @@ class CyclicOne(models.Model):
+ 
+ 
+ class CyclicTwo(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=25)
+     one = models.ForeignKey(CyclicOne, models.CASCADE)
+ 
+@@ -591,6 +721,8 @@ class CyclicTwo(models.Model):
+ 
+ 
+ class Topping(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=20)
+ 
+     def __str__(self):
+@@ -598,6 +730,8 @@ class Topping(models.Model):
+ 
+ 
+ class Pizza(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=20)
+     toppings = models.ManyToManyField('Topping', related_name='pizzas')
+ 
+@@ -618,11 +752,15 @@ class ReadOnlyPizza(Pizza):
+ 
+ 
+ class Album(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     owner = models.ForeignKey(User, models.SET_NULL, null=True, blank=True)
+     title = models.CharField(max_length=30)
+ 
+ 
+ class Song(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=20)
+     album = models.ForeignKey(Album, on_delete=models.RESTRICT)
+ 
+@@ -638,6 +776,8 @@ class Employee(Person):
+ 
+ 
+ class WorkHour(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     datum = models.DateField()
+     employee = models.ForeignKey(Employee, models.CASCADE)
+ 
+@@ -650,10 +790,14 @@ class Manager(Employee):
+ 
+ 
+ class Bonus(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     recipient = models.ForeignKey(Manager, on_delete=models.CASCADE)
+ 
+ 
+ class Question(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     big_id = models.BigAutoField(primary_key=True)
+     question = models.CharField(max_length=20)
+     posted = models.DateField(default=datetime.date.today)
+@@ -666,6 +810,8 @@ class Question(models.Model):
+ 
+ 
+ class Answer(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     question = models.ForeignKey(Question, models.PROTECT)
+     question_with_to_field = models.ForeignKey(
+         Question, models.SET_NULL,
+@@ -686,11 +832,15 @@ class Answer2(Answer):
+ 
+ 
+ class Reservation(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     start_date = models.DateTimeField()
+     price = models.IntegerField()
+ 
+ 
+ class FoodDelivery(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     DRIVER_CHOICES = (
+         ('bill', 'Bill G'),
+         ('steve', 'Steve J'),
+@@ -709,6 +859,8 @@ class FoodDelivery(models.Model):
+ 
+ 
+ class CoverLetter(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     author = models.CharField(max_length=30)
+     date_written = models.DateField(null=True, blank=True)
+ 
+@@ -717,16 +869,22 @@ class CoverLetter(models.Model):
+ 
+ 
+ class Paper(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=30)
+     author = models.CharField(max_length=30, blank=True, null=True)
+ 
+ 
+ class ShortMessage(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     content = models.CharField(max_length=140)
+     timestamp = models.DateTimeField(null=True, blank=True)
+ 
+ 
+ class Telegram(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=30)
+     date_sent = models.DateField(null=True, blank=True)
+ 
+@@ -735,27 +893,37 @@ class Telegram(models.Model):
+ 
+ 
+ class Story(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100)
+     content = models.TextField()
+ 
+ 
+ class OtherStory(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100)
+     content = models.TextField()
+ 
+ 
+ class ComplexSortedPerson(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+     age = models.PositiveIntegerField()
+     is_employee = models.BooleanField(null=True)
+ 
+ 
+ class PluggableSearchPerson(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+     age = models.PositiveIntegerField()
+ 
+ 
+ class PrePopulatedPostLargeSlug(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Regression test for #15938: a large max_length for the slugfield must not
+     be localized in prepopulated_fields_js.html or it might end up breaking
+@@ -768,11 +936,15 @@ class PrePopulatedPostLargeSlug(models.Model):
+ 
+ 
+ class AdminOrderedField(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     order = models.IntegerField()
+     stuff = models.CharField(max_length=200)
+ 
+ 
+ class AdminOrderedModelMethod(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     order = models.IntegerField()
+     stuff = models.CharField(max_length=200)
+ 
+@@ -782,16 +954,22 @@ class AdminOrderedModelMethod(models.Model):
+ 
+ 
+ class AdminOrderedAdminMethod(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     order = models.IntegerField()
+     stuff = models.CharField(max_length=200)
+ 
+ 
+ class AdminOrderedCallable(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     order = models.IntegerField()
+     stuff = models.CharField(max_length=200)
+ 
+ 
+ class Report(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     title = models.CharField(max_length=100)
+ 
+     def __str__(self):
+@@ -799,6 +977,8 @@ class Report(models.Model):
+ 
+ 
+ class MainPrepopulated(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100)
+     pubdate = models.DateField()
+     status = models.CharField(
+@@ -811,6 +991,8 @@ class MainPrepopulated(models.Model):
+ 
+ 
+ class RelatedPrepopulated(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     parent = models.ForeignKey(MainPrepopulated, models.CASCADE)
+     name = models.CharField(max_length=75)
+     fk = models.ForeignKey('self', models.CASCADE, blank=True, null=True)
+@@ -825,6 +1007,8 @@ class RelatedPrepopulated(models.Model):
+ 
+ 
+ class UnorderedObject(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Model without any defined `Meta.ordering`.
+     Refs #16819.
+@@ -834,6 +1018,8 @@ class UnorderedObject(models.Model):
+ 
+ 
+ class UndeletableObject(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Model whose show_delete in admin change_view has been disabled
+     Refs #10057.
+@@ -842,6 +1028,8 @@ class UndeletableObject(models.Model):
+ 
+ 
+ class UnchangeableObject(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Model whose change_view is disabled in admin
+     Refs #20640.
+@@ -849,18 +1037,24 @@ class UnchangeableObject(models.Model):
+ 
+ 
+ class UserMessenger(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Dummy class for testing message_user functions on ModelAdmin
+     """
+ 
+ 
+ class Simple(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Simple model with nothing on it for use in testing
+     """
+ 
+ 
+ class Choice(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     choice = models.IntegerField(
+         blank=True, null=True,
+         choices=((1, 'Yes'), (0, 'No'), (None, 'No opinion')),
+@@ -868,6 +1062,8 @@ class Choice(models.Model):
+ 
+ 
+ class ParentWithDependentChildren(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Issue #20522
+     Model where the validation of child foreign-key relationships depends
+@@ -878,6 +1074,8 @@ class ParentWithDependentChildren(models.Model):
+ 
+ 
+ class DependentChild(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """
+     Issue #20522
+     Model that depends on validation of the parent class for one of its
+@@ -893,6 +1091,8 @@ class _Manager(models.Manager):
+ 
+ 
+ class FilteredManager(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     def __str__(self):
+         return "PK=%d" % self.pk
+ 
+@@ -901,22 +1101,32 @@ class FilteredManager(models.Model):
+ 
+ 
+ class EmptyModelVisible(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """ See ticket #11277. """
+ 
+ 
+ class EmptyModelHidden(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """ See ticket #11277. """
+ 
+ 
+ class EmptyModelMixin(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     """ See ticket #11277. """
+ 
+ 
+ class State(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=100, verbose_name='State verbose_name')
+ 
+ 
+ class City(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     state = models.ForeignKey(State, models.CASCADE)
+     name = models.CharField(max_length=100, verbose_name='City verbose_name')
+ 
+@@ -925,6 +1135,8 @@ class City(models.Model):
+ 
+ 
+ class Restaurant(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     city = models.ForeignKey(City, models.CASCADE)
+     name = models.CharField(max_length=100)
+ 
+@@ -933,6 +1145,8 @@ class Restaurant(models.Model):
+ 
+ 
+ class Worker(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     work_at = models.ForeignKey(Restaurant, models.CASCADE)
+     name = models.CharField(max_length=50)
+     surname = models.CharField(max_length=50)
+@@ -940,10 +1154,14 @@ class Worker(models.Model):
+ 
+ # Models for #23329
+ class ReferencedByParent(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=20, unique=True)
+ 
+ 
+ class ParentWithFK(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     fk = models.ForeignKey(
+         ReferencedByParent,
+         models.CASCADE,
+@@ -958,14 +1176,20 @@ class ChildOfReferer(ParentWithFK):
+ 
+ # Models for #23431
+ class InlineReferer(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     pass
+ 
+ 
+ class ReferencedByInline(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.CharField(max_length=20, unique=True)
+ 
+ 
+ class InlineReference(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     referer = models.ForeignKey(InlineReferer, models.CASCADE)
+     fk = models.ForeignKey(
+         ReferencedByInline,
+@@ -976,46 +1200,64 @@ class InlineReference(models.Model):
+ 
+ 
+ class Recipe(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     rname = models.CharField(max_length=20, unique=True)
+ 
+ 
+ class Ingredient(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     iname = models.CharField(max_length=20, unique=True)
+     recipes = models.ManyToManyField(Recipe, through='RecipeIngredient')
+ 
+ 
+ class RecipeIngredient(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     ingredient = models.ForeignKey(Ingredient, models.CASCADE, to_field='iname')
+     recipe = models.ForeignKey(Recipe, models.CASCADE, to_field='rname')
+ 
+ 
+ # Model for #23839
+ class NotReferenced(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     # Don't point any FK at this model.
+     pass
+ 
+ 
+ # Models for #23934
+ class ExplicitlyProvidedPK(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.IntegerField(primary_key=True)
+ 
+ 
+ class ImplicitlyGeneratedPK(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     name = models.IntegerField(unique=True)
+ 
+ 
+ # Models for #25622
+ class ReferencedByGenRel(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+     object_id = models.PositiveIntegerField()
+     content_object = GenericForeignKey('content_type', 'object_id')
+ 
+ 
+ class GenRelReference(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     references = GenericRelation(ReferencedByGenRel)
+ 
+ 
+ class ParentWithUUIDPK(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+     title = models.CharField(max_length=100)
+ 
+@@ -1024,14 +1266,20 @@ class ParentWithUUIDPK(models.Model):
+ 
+ 
+ class RelatedWithUUIDPKModel(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     parent = models.ForeignKey(ParentWithUUIDPK, on_delete=models.SET_NULL, null=True, blank=True)
+ 
+ 
+ class Author(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     pass
+ 
+ 
+ class Authorship(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     book = models.ForeignKey(Book, models.CASCADE)
+     author = models.ForeignKey(Author, models.CASCADE)
+ 
+@@ -1043,6 +1291,8 @@ class UserProxy(User):
+ 
+ 
+ class ReadOnlyRelatedField(models.Model):
++    class Meta:
++        app_label = "admin_views"
+     chapter = models.ForeignKey(Chapter, models.CASCADE)
+     language = models.ForeignKey(Language, models.CASCADE)
+     user = models.ForeignKey(User, models.CASCADE)
+diff --git a/tests/admin_views/tests.py b/tests/admin_views/tests.py
+index b1658941ee..c491ccbd0e 100644
+--- a/tests/admin_views/tests.py
++++ b/tests/admin_views/tests.py
+@@ -6713,6 +6713,20 @@ class AdminSiteFinalCatchAllPatternTests(TestCase):
+ 
+     @override_settings(APPEND_SLASH=False)
+     def test_missing_slash_append_slash_false_without_final_catch_all_view(self):
++        @override_settings(APPEND_SLASH=True) 
++        def test_missing_slash_append_slash_true_with_final_catch_all_view(self): 
++            superuser = User.objects.create_user( 
++                username="staff", 
++                password="secret", 
++                email="staff@example.com", 
++                is_staff=True, 
++            ) 
++            self.client.force_login(superuser) 
++            self.admin_site.final_catch_all_view = True 
++            known_url = reverse("admin10:admin_views_article_changelist") 
++            response = self.client.get(known_url[:-1]) 
++            self.assertEqual(response.status_code, 301) 
++            self.assertTrue(response.url.startswith(known_url))
+         superuser = User.objects.create_user(
+             username='staff',
+             password='secret',
+diff --git a/tests/test_sqlite.py b/tests/test_sqlite.py
+index 099f37e56d..fc1580fbd3 100644
+--- a/tests/test_sqlite.py
++++ b/tests/test_sqlite.py
+@@ -29,3 +29,10 @@ PASSWORD_HASHERS = [
+ ]
+ 
+ DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
++INSTALLED_APPS = [
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++    'django.contrib.admin',
++    'tests.admin_views',
++]

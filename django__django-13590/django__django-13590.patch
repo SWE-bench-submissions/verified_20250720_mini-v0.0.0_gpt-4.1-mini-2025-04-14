@@ -1,0 +1,396 @@
+diff --git a/example.svg b/example.svg
+new file mode 100644
+index 0000000000..77cb9ad42d
+Binary files /dev/null and b/example.svg differ
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index efa34dd078..7e851866e3 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -347,84 +347,6 @@ class OffsetBox(martist.Artist):
+         """Return a tuple ``width, height, xdescent, ydescent`` of the box."""
+         w, h, xd, yd, offsets = self.get_extent_offsets(renderer)
+         return w, h, xd, yd
+-
+-    def get_window_extent(self, renderer=None):
+-        # docstring inherited
+-        if renderer is None:
+-            renderer = self.figure._get_renderer()
+-        w, h, xd, yd = self.get_extent(renderer)
+-        # Some subclasses redefine get_offset to take no args.
+-        try:
+-            px, py = self.get_offset(w, h, xd, yd, renderer)
+-        except TypeError:
+-            px, py = self.get_offset()
+-        return mtransforms.Bbox.from_bounds(px - xd, py - yd, w, h)
+-
+-    def draw(self, renderer):
+-        """
+-        Update the location of children if necessary and draw them
+-        to the given *renderer*.
+-        """
+-        w, h, xdescent, ydescent, offsets = self.get_extent_offsets(renderer)
+-        px, py = self.get_offset(w, h, xdescent, ydescent, renderer)
+-        for c, (ox, oy) in zip(self.get_visible_children(), offsets):
+-            c.set_offset((px + ox, py + oy))
+-            c.draw(renderer)
+-        _bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
+-        self.stale = False
+-
+-
+-class PackerBase(OffsetBox):
+-    def __init__(self, pad=0., sep=0., width=None, height=None,
+-                 align="baseline", mode="fixed", children=None):
+-        """
+-        Parameters
+-        ----------
+-        pad : float, default: 0.0
+-            The boundary padding in points.
+-
+-        sep : float, default: 0.0
+-            The spacing between items in points.
+-
+-        width, height : float, optional
+-            Width and height of the container box in pixels, calculated if
+-            *None*.
+-
+-        align : {'top', 'bottom', 'left', 'right', 'center', 'baseline'}, \
+-default: 'baseline'
+-            Alignment of boxes.
+-
+-        mode : {'fixed', 'expand', 'equal'}, default: 'fixed'
+-            The packing mode.
+-
+-            - 'fixed' packs the given `.Artist`\\s tight with *sep* spacing.
+-            - 'expand' uses the maximal available space to distribute the
+-              artists with equal spacing in between.
+-            - 'equal': Each artist an equal fraction of the available space
+-              and is left-aligned (or top-aligned) therein.
+-
+-        children : list of `.Artist`
+-            The artists to pack.
+-
+-        Notes
+-        -----
+-        *pad* and *sep* are in points and will be scaled with the renderer
+-        dpi, while *width* and *height* are in pixels.
+-        """
+-        super().__init__()
+-        self.height = height
+-        self.width = width
+-        self.sep = sep
+-        self.pad = pad
+-        self.mode = mode
+-        self.align = align
+-        self._children = children
+-
+-
+-class VPacker(PackerBase):
+-    """
+-    VPacker packs its children vertically, automatically adjusting their
+-    relative positions at draw time.
+     """
+ 
+     def get_extent_offsets(self, renderer):
+@@ -545,22 +467,6 @@ class PaddedBox(OffsetBox):
+         return (w + 2 * pad, h + 2 * pad, xd + pad, yd + pad,
+                 [(0, 0)])
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-        w, h, xdescent, ydescent, offsets = self.get_extent_offsets(renderer)
+-        px, py = self.get_offset(w, h, xdescent, ydescent, renderer)
+-        for c, (ox, oy) in zip(self.get_visible_children(), offsets):
+-            c.set_offset((px + ox, py + oy))
+-
+-        self.draw_frame(renderer)
+-
+-        for c in self.get_visible_children():
+-            c.draw(renderer)
+-
+-        self.stale = False
+-
+-    def update_frame(self, bbox, fontsize=None):
+-        self.patch.set_bounds(bbox.bounds)
+         if fontsize:
+             self.patch.set_mutation_scale(fontsize)
+         self.stale = True
+@@ -658,22 +564,6 @@ class DrawingArea(OffsetBox):
+         if fig is not None:
+             a.set_figure(fig)
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-
+-        dpi_cor = renderer.points_to_pixels(1.)
+-        self.dpi_transform.clear()
+-        self.dpi_transform.scale(dpi_cor)
+-
+-        # At this point the DrawingArea has a transform
+-        # to the display space so the path created is
+-        # good for clipping children
+-        tpath = mtransforms.TransformedPath(
+-            mpath.Path([[0, 0], [0, self.height],
+-                        [self.width, self.height],
+-                        [self.width, 0]]),
+-            self.get_transform())
+-        for c in self._children:
+             if self._clip_children and not (c.clipbox or c._clippath):
+                 c.set_clip_path(tpath)
+             c.draw(renderer)
+@@ -797,22 +687,6 @@ class TextArea(OffsetBox):
+ 
+         return w, h, xd, yd
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-        self._text.draw(renderer)
+-        _bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
+-        self.stale = False
+-
+-
+-class AuxTransformBox(OffsetBox):
+-    """
+-    Offset Box with the aux_transform. Its children will be
+-    transformed with the aux_transform first then will be
+-    offsetted. The absolute coordinate of the aux_transform is meaning
+-    as it will be automatically adjust so that the left-lower corner
+-    of the bounding box of children will be set to (0, 0) before the
+-    offset transform.
+-
+     It is similar to drawing area, except that the extent of the box
+     is not predetermined but calculated from the window extent of its
+     children. Furthermore, the extent of the children will be
+@@ -879,22 +753,6 @@ class AuxTransformBox(OffsetBox):
+ 
+         return ub.width, ub.height, 0., 0.
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-        for c in self._children:
+-            c.draw(renderer)
+-        _bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
+-        self.stale = False
+-
+-
+-class AnchoredOffsetbox(OffsetBox):
+-    """
+-    An offset box placed according to location *loc*.
+-
+-    AnchoredOffsetbox has a single child.  When multiple children are needed,
+-    use an extra OffsetBox to enclose them.  By default, the offset box is
+-    anchored against its parent axes. You may explicitly specify the
+-    *bbox_to_anchor*.
+     """
+     zorder = 5  # zorder of the legend
+ 
+@@ -1055,22 +913,6 @@ class AnchoredOffsetbox(OffsetBox):
+         if fontsize:
+             self.patch.set_mutation_scale(fontsize)
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-        if not self.get_visible():
+-            return
+-
+-        # update the location and size of the legend
+-        bbox = self.get_window_extent(renderer)
+-        fontsize = renderer.points_to_pixels(self.prop.get_size_in_points())
+-        self.update_frame(bbox, fontsize)
+-        self.patch.draw(renderer)
+-
+-        width, height, xdescent, ydescent = self.get_extent(renderer)
+-
+-        px, py = self.get_offset(width, height, xdescent, ydescent, renderer)
+-
+-        self.get_child().set_offset((px, py))
+         self.get_child().draw(renderer)
+         self.stale = False
+ 
+@@ -1201,22 +1043,6 @@ class OffsetImage(OffsetBox):
+ 
+         return w, h, 0, 0
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-        self.image.draw(renderer)
+-        # bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
+-        self.stale = False
+-
+-
+-class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
+-    """
+-    Container for an `OffsetBox` referring to a specific position *xy*.
+-
+-    Optionally an arrow pointing from the offsetbox to *xy* can be drawn.
+-
+-    This is like `.Annotation`, but with `OffsetBox` instead of `.Text`.
+-    """
+-
+     zorder = 3
+ 
+     def __str__(self):
+@@ -1446,19 +1272,6 @@ or callable, default: value of *xycoords*
+             patchA = self.arrowprops.get("patchA", self.patch)
+             self.arrow_patch.set_patchA(patchA)
+ 
+-    def draw(self, renderer):
+-        # docstring inherited
+-        if renderer is not None:
+-            self._renderer = renderer
+-        if not self.get_visible() or not self._check_xy(renderer):
+-            return
+-        self.update_positions(renderer)
+-        if self.arrow_patch is not None:
+-            if self.arrow_patch.figure is None and self.figure is not None:
+-                self.arrow_patch.figure = self.figure
+-            self.arrow_patch.draw(renderer)
+-        self.patch.draw(renderer)
+-        self.offsetbox.draw(renderer)
+         self.stale = False
+ 
+ 
+@@ -1611,3 +1424,107 @@ class DraggableAnnotation(DraggableBase):
+         ann = self.annotation
+         ann.xyann = ann.get_transform().inverted().transform(
+             (self.ox + dx, self.oy + dy))
++    def draw(self, renderer):
++        # docstring inherited
++        if renderer is not None:
++            self._renderer = renderer
++        if not self.get_visible() or not self._check_xy(renderer):
++            return
++        self.update_positions(renderer)
++        if self.arrow_patch is not None:
++            if self.arrow_patch.figure is None and self.figure is not None:
++                self.arrow_patch.figure = self.figure
++            self.arrow_patch.draw(renderer)
++        self.patch.draw(renderer)
++        gc = renderer.new_gc()
++        gc.set_gid(self.get_gid())
++        self.offsetbox.draw(renderer)
++        gc.restore()
++        self.stale = False
++    def __init__(self, pad=0.0, sep=0.0, width=None, height=None,
++                 align="baseline", mode="fixed", children=None):
++        """
++        Parameters
++        ----------
++        pad : float, default: 0.0
++            The boundary padding in points.
++
++        sep : float, default: 0.0
++            The spacing between items in points.
++
++        width, height : float, optional
++            Width and height of the container box in pixels, calculated if
++            *None*.
++
++        align : {'top', 'bottom', 'left', 'right', 'center', 'baseline'}, default: 'baseline'
++            Alignment of boxes.
++
++        mode : {'fixed', 'expand', 'equal'}, default: 'fixed'
++            The packing mode.
++
++            - 'fixed' packs the given `.Artist`s tight with *sep* spacing.
++            - 'expand' uses the maximal available space to distribute the
++              artists with equal spacing in between.
++            - 'equal': Each artist an equal fraction of the available space
++              and is left-aligned (or top-aligned) therein.
++
++        children : list of `.Artist`
++        """
++    def __init__(self, pad=0.0, sep=0.0, width=None, height=None,
++                 align="baseline", mode="fixed", children=None):
++        """
++        Parameters
++        ----------
++        pad - float, default 0.0
++            The boundary padding in points.
++
++        sep - float, default 0.0
++            The spacing between items in points.
++
++        width, height - float, optional
++            Width and height of the container box in pixels, calculated if
++            None.
++
++        align - {'top', 'bottom', 'left', 'right', 'center', 'baseline'}, default 'baseline'
++            Alignment of boxes.
++
++        mode - {'fixed', 'expand', 'equal'}, default 'fixed'
++            The packing mode.
++
++            - 'fixed' packs the given Artists tight with sep spacing.
++            - 'expand' uses the maximal available space to distribute the
++              artists with equal spacing in between.
++            - 'equal': Each artist an equal fraction of the available space
++              and is left-aligned (or top-aligned) therein.
++
++        children - list of Artists
++        """
++    def __init__(self, pad=0.0, sep=0.0, width=None, height=None,
++                 align="baseline", mode="fixed", children=None):
++        """
++        Parameters
++        ----------
++        pad - float, default 0.0
++            The boundary padding in points.
++
++        sep - float, default 0.0
++            The spacing between items in points.
++
++        width, height - float, optional
++            Width and height of the container box in pixels, calculated if
++            None.
++
++        align - {'top', 'bottom', 'left', 'right', 'center', 'baseline'}, default 'baseline'
++            Alignment of boxes.
++
++        mode - {'fixed', 'expand', 'equal'}, default 'fixed'
++            The packing mode.
++
++            - 'fixed' packs the given Artists tight with sep spacing.
++            - 'expand' uses the maximal available space to distribute the
++              artists with equal spacing in between.
++            - 'equal': Each artist an equal fraction of the available space
++              and is left-aligned (or top-aligned) therein.
++
++        children - list of Artists
++        """
+diff --git a/test_annotationbbox_gid.py b/test_annotationbbox_gid.py
+new file mode 100644
+index 0000000000..db503de729
+--- /dev/null
++++ b/test_annotationbbox_gid.py
+@@ -0,0 +1,27 @@
++import matplotlib.pyplot as plt
++from matplotlib.offsetbox import OffsetImage, AnnotationBbox
++
++fig, ax = plt.subplots()
++
++arr_img = plt.imread("undraw_flowers_vx06.png")
++
++xy = [0.3, 0.55]
++
++imagebox = OffsetImage(arr_img, zoom=0.1)
++imagebox.image.axes = ax
++
++ab = AnnotationBbox(imagebox, xy,
++                    xybox=(120., -80.),
++                    xycoords='data',
++                    boxcoords="offset points",
++                    pad=0.5,
++                    arrowprops=dict(
++                        arrowstyle="->",
++                        connectionstyle="angle,angleA=0,angleB=90,rad=3")
++                    )
++ab.set_gid('My_label')
++ax.add_artist(ab)
++
++print(f"GID = {ab.get_gid()}")
++
++fig.savefig("example.svg", format="svg")
+diff --git a/undraw_flowers_vx06.png b/undraw_flowers_vx06.png
+new file mode 100644
+index 0000000000..54a7753d3a
+Binary files /dev/null and b/undraw_flowers_vx06.png differ

@@ -1,0 +1,66 @@
+diff --git a/django/db/models/functions/datetime.py b/django/db/models/functions/datetime.py
+index b6594b043b..c62ef3d7f4 100644
+--- a/django/db/models/functions/datetime.py
++++ b/django/db/models/functions/datetime.py
+@@ -195,9 +195,13 @@ class TruncBase(TimezoneMixin, Transform):
+             tzname = self.get_tzname()
+             sql = connection.ops.datetime_trunc_sql(self.kind, inner_sql, tzname)
+         elif isinstance(self.output_field, DateField):
+-            sql = connection.ops.date_trunc_sql(self.kind, inner_sql)
++            tzname = self.get_tzname()
++            sql = connection.ops.datetime_trunc_sql(self.kind, inner_sql, tzname)
++            sql = "CAST(" + sql + " AS date)"
+         elif isinstance(self.output_field, TimeField):
+-            sql = connection.ops.time_trunc_sql(self.kind, inner_sql)
++            tzname = self.get_tzname()
++            sql = connection.ops.datetime_trunc_sql(self.kind, inner_sql, tzname)
++            sql = "CAST(" + sql + " AS time)"
+         else:
+             raise ValueError('Trunc only valid on DateField, TimeField, or DateTimeField.')
+         return sql, inner_params
+diff --git a/test_truncdate_tz.py b/test_truncdate_tz.py
+new file mode 100644
+index 0000000000..c9ddd3804c
+--- /dev/null
++++ b/test_truncdate_tz.py
+@@ -0,0 +1,14 @@
++import pytz
++from django.db.models import Count
++from django.db.models.functions import TruncDate
++from django.utils.timezone import get_current_timezone_name
++
++# Mock model and query for testing
++class TimeSlots:
++    start_at = None
++
++tz = pytz.timezone("America/New_York")
++
++# Simulate annotation with TruncDate and tzinfo
++trunc_date = TruncDate("start_at", tzinfo=tz)
++print("TruncDate SQL with tzinfo:", trunc_date.as_sql(compiler=None, connection=None))
+diff --git a/tests/db_functions/datetime/test_extract_trunc.py b/tests/db_functions/datetime/test_extract_trunc.py
+index f8ebb81cb5..d5e871ad27 100644
+--- a/tests/db_functions/datetime/test_extract_trunc.py
++++ b/tests/db_functions/datetime/test_extract_trunc.py
+@@ -1226,3 +1226,21 @@ class DateFunctionWithTimeZoneTests(DateFunctionTests):
+ 
+         qs = DTModel.objects.filter(start_datetime__date=Trunc('start_datetime', 'day', output_field=DateField()))
+         self.assertEqual(qs.count(), 2)
++import pytz
++
++from django.db.models.functions import TruncDate
++
++from django.utils.timezone import get_current_timezone_name
++
++
++
++def test_truncdate_with_tzinfo(self):
++
++    tz = pytz.timezone("America/New_York")
++
++    qs = self.DTModel.objects.annotate(truncated=TruncDate("start_datetime", tzinfo=tz))
++
++    sql, params = qs.query.get_compiler(connection=qs.db).as_sql()
++
++    assert "America/New_York" in sql or "EST" in sql or "EDT" in sql
++

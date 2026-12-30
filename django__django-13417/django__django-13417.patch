@@ -1,0 +1,69 @@
+diff --git a/django/core/mail/message.py b/django/core/mail/message.py
+index e393b4cf5c..b2619af93e 100644
+--- a/django/core/mail/message.py
++++ b/django/core/mail/message.py
+@@ -236,34 +236,6 @@ class EmailMessage:
+             self.connection = get_connection(fail_silently=fail_silently)
+         return self.connection
+ 
+-    def message(self):
+-        encoding = self.encoding or settings.DEFAULT_CHARSET
+-        msg = SafeMIMEText(self.body, self.content_subtype, encoding)
+-        msg = self._create_message(msg)
+-        msg['Subject'] = self.subject
+-        msg['From'] = self.extra_headers.get('From', self.from_email)
+-        self._set_list_header_if_not_empty(msg, 'To', self.to)
+-        self._set_list_header_if_not_empty(msg, 'Cc', self.cc)
+-        self._set_list_header_if_not_empty(msg, 'Reply-To', self.reply_to)
+-
+-        # Email header names are case-insensitive (RFC 2045), so we have to
+-        # accommodate that when doing comparisons.
+-        header_names = [key.lower() for key in self.extra_headers]
+-        if 'date' not in header_names:
+-            # formatdate() uses stdlib methods to format the date, which use
+-            # the stdlib/OS concept of a timezone, however, Django sets the
+-            # TZ environment variable based on the TIME_ZONE setting which
+-            # will get picked up by formatdate().
+-            msg['Date'] = formatdate(localtime=settings.EMAIL_USE_LOCALTIME)
+-        if 'message-id' not in header_names:
+-            # Use cached DNS_NAME for performance
+-            msg['Message-ID'] = make_msgid(domain=DNS_NAME)
+-        for name, value in self.extra_headers.items():
+-            if name.lower() != 'from':  # From is already handled
+-                msg[name] = value
+-        return msg
+-
+-    def recipients(self):
+         """
+         Return a list of all recipients of the email (includes direct
+         addressees as well as Cc and Bcc entries).
+diff --git a/django/core/mail/utils.py b/django/core/mail/utils.py
+index d18dfe4667..ae21b610bb 100644
+--- a/django/core/mail/utils.py
++++ b/django/core/mail/utils.py
+@@ -14,6 +14,17 @@ class CachedDnsName:
+     def get_fqdn(self):
+         if not hasattr(self, '_fqdn'):
+             self._fqdn = socket.getfqdn()
++        print("Original FQDN:", self._fqdn)
++        try:
++            self._fqdn = self._fqdn.encode("idna").decode("ascii")
++            print("Punycode FQDN:", self._fqdn)
++        except UnicodeError:
++            print("Punycode conversion failed")
++            pass
++        try:
++            self._fqdn = self._fqdn.encode("idna").decode("ascii")
++        except UnicodeError:
++            pass
+         return self._fqdn
+ 
+ 
+diff --git a/inspect_emailmessage.py b/inspect_emailmessage.py
+new file mode 100644
+index 0000000000..ace50f0e29
+--- /dev/null
++++ b/inspect_emailmessage.py
+@@ -0,0 +1,2 @@
++from django.core.mail import EmailMessage
++print([method for method in dir(EmailMessage) if callable(getattr(EmailMessage, method)) and not method.startswith('_')])

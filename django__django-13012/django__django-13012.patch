@@ -1,0 +1,150 @@
+diff --git a/setup.py b/setup.py
+index 2538952e3..94e1d8b32 100644
+--- a/setup.py
++++ b/setup.py
+@@ -15,22 +15,22 @@ if sys.version_info < (3, 6):
+     sys.exit(1)
+ 
+ install_requires = [
+-    'sphinxcontrib-applehelp',
+-    'sphinxcontrib-devhelp',
++    'sphinxcontrib-applehelp<=1.0.7',
++    'sphinxcontrib-devhelp<=1.0.5',
+     'sphinxcontrib-jsmath',
+-    'sphinxcontrib-htmlhelp',
+-    'sphinxcontrib-serializinghtml',
+-    'sphinxcontrib-qthelp',
+-    'Jinja2>=2.3',
++    'sphinxcontrib-htmlhelp<=2.0.4',
++    'sphinxcontrib-serializinghtml<=1.1.9',
++    'sphinxcontrib-qthelp<=1.0.6',
++    'Jinja2<3.0',
+     'Pygments>=2.0',
+     'docutils>=0.14,<0.18',
+     'snowballstemmer>=1.1',
+     'babel>=1.3',
+-    'alabaster>=0.7,<0.8',
++    'alabaster>=0.7,<0.7.12',
+     'imagesize',
+     'requests>=2.5.0',
+     'setuptools',
+-    'packaging',
++    'packaging', 'markupsafe<=2.0.1',
+ ]
+ 
+ extras_require = {
+diff --git a/sphinx/ext/autodoc/preserve_defaults.py b/sphinx/ext/autodoc/preserve_defaults.py
+index 3d859fe8e..7f280889b 100644
+--- a/sphinx/ext/autodoc/preserve_defaults.py
++++ b/sphinx/ext/autodoc/preserve_defaults.py
+@@ -1,3 +1,5 @@
++import enum
++import enum
+ """
+     sphinx.ext.autodoc.preserve_defaults
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+@@ -49,11 +51,6 @@ def get_function_def(obj: Any) -> ast.FunctionDef:
+         return None
+ 
+ 
+-def update_defvalue(app: Sphinx, obj: Any, bound_method: bool) -> None:
+-    """Update defvalue info of *obj* using type_comments."""
+-    if not app.config.autodoc_preserve_defaults:
+-        return
+-
+     try:
+         function = get_function_def(obj)
+         if function.args.defaults or function.args.kw_defaults:
+@@ -86,3 +83,37 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+         'version': '1.0',
+         'parallel_read_safe': True
+     }
++    logger.warning(__("Failed to parse a default argument value for %r: %s"), obj, exc)
++def update_defvalue(app: Sphinx, obj: Any, bound_method: bool) -> None:
++    """Update defvalue info of *obj* using type_comments."""
++    if not app.config.autodoc_preserve_defaults:
++        return
++
++    try:
++        print(f"update_defvalue called for {obj}")
++        function = get_function_def(obj)
++        if function.args.defaults or function.args.kw_defaults:
++            sig = inspect.signature(obj)
++            defaults = list(function.args.defaults)
++            kw_defaults = list(function.args.kw_defaults)
++            parameters = list(sig.parameters.values())
++            for i, param in enumerate(parameters):
++                print(f"Param {param.name} default: {param.default}")
++                if isinstance(param.default, enum.Enum):
++                    print(f"Enum default detected: {param.default}")
++                    value = DefaultValue(f"{param.default.__class__.__name__}.{param.default.name}")
++                    parameters[i] = param.replace(default=value)
++                else:
++                    if param.kind in (param.POSITIONAL_ONLY, param.POSITIONAL_OR_KEYWORD):
++                        value = DefaultValue(ast_unparse(defaults.pop(0)))  # type: ignore
++                        parameters[i] = param.replace(default=value)
++                    else:
++                        value = DefaultValue(ast_unparse(kw_defaults.pop(0)))  # type: ignore
++                        parameters[i] = param.replace(default=value)
++            sig = sig.replace(parameters=parameters)
++            obj.__signature__ = sig
++    except (AttributeError, TypeError):
++        # failed to update signature (ex. built-in or extension types)
++        pass
++    except NotImplementedError as exc:  # failed to ast.unparse()
++        logger.warning(__("Failed to parse a default argument value for %r: %s"), obj, exc)
+diff --git a/tests/_enum_test_module.py b/tests/_enum_test_module.py
+new file mode 100644
+index 000000000..441b155fa
+--- /dev/null
++++ b/tests/_enum_test_module.py
+@@ -0,0 +1,8 @@
++from enum import Enum
++
++class MyEnum(Enum):
++    ValueA = 10
++    ValueB = 20
++
++def func(e: MyEnum = MyEnum.ValueA) -> None:
++    pass
+diff --git a/tests/test_ext_autodoc.py b/tests/test_ext_autodoc.py
+index 4c16886b3..224a59d6e 100644
+--- a/tests/test_ext_autodoc.py
++++ b/tests/test_ext_autodoc.py
+@@ -2543,3 +2543,23 @@ def test_canonical(app):
+         '      docstring',
+         '',
+     ]
++
++from enum import Enum
++
++
++
++from tests import _enum_test_module
++
++
++from tests import _enum_test_module
++
++
++from tests import _enum_test_module
++
++def test_enum_default_value_rendering(app):
++    app.config.autodoc_preserve_defaults = True
++    app.env.temp_data['autodoc:module'] = 'tests._enum_test_module'
++    result = do_autodoc(app, 'function', 'func', options={})
++    # Check if the default value is rendered as MyEnum.ValueA and not <MyEnum.ValueA: 10>
++    assert any('MyEnum.ValueA' in line for line in result)
++    assert not any('<MyEnum.ValueA: 10>' in line for line in result)
+diff --git a/tox.ini b/tox.ini
+index a363e187f..3b8bc12d0 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -27,7 +27,7 @@ setenv =
+     PYTHONWARNINGS = all,ignore::ImportWarning:importlib._bootstrap_external,ignore::DeprecationWarning:site,ignore::DeprecationWarning:distutils,ignore::DeprecationWarning:pip._vendor.packaging.version
+     PYTEST_ADDOPTS = {env:PYTEST_ADDOPTS:} --color yes
+ commands=
+-    python -X dev -m pytest --durations 25 {posargs}
++    python -X dev -m pytest -rA --durations 25 {posargs}
+ 
+ [testenv:flake8]
+ basepython = python3

@@ -1,0 +1,75 @@
+diff --git a/reproduce_cv_issue.py b/reproduce_cv_issue.py
+new file mode 100644
+index 000000000..c1bff8f22
+--- /dev/null
++++ b/reproduce_cv_issue.py
+@@ -0,0 +1,29 @@
++from sklearn.datasets import make_classification
++from sklearn.feature_selection import SequentialFeatureSelector
++from sklearn.neighbors import KNeighborsClassifier
++from sklearn.model_selection import LeaveOneGroupOut
++import numpy as np
++
++X, y = make_classification()
++groups = np.zeros_like(y, dtype=int)
++groups[y.size//2:] = 1
++
++cv = LeaveOneGroupOut()
++splits = cv.split(X, y, groups=groups)  # This is an iterator
++
++clf = KNeighborsClassifier(n_neighbors=5)
++
++try:
++    seq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)
++    seq.fit(X, y)
++except Exception as e:
++    print("Error with iterator cv:", e)
++
++splits_list = list(cv.split(X, y, groups=groups))  # Convert to list
++
++try:
++    seq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits_list)
++    seq.fit(X, y)
++    print("Success with list cv")
++except Exception as e:
++    print("Error with list cv:", e)
+diff --git a/sklearn/feature_selection/_sequential.py b/sklearn/feature_selection/_sequential.py
+index e983c55de..46fcb003d 100644
+--- a/sklearn/feature_selection/_sequential.py
++++ b/sklearn/feature_selection/_sequential.py
+@@ -32,6 +32,11 @@ class SequentialFeatureSelector(SelectorMixin, MetaEstimatorMixin, BaseEstimator
+     .. versionadded:: 0.24
+ 
+     Parameters
++
++    Note
++    ----
++    The `cv` parameter should be an integer, a cross-validation splitter, or an iterable of (train, test) splits. Passing an iterator (such as the direct output of `cv.split(...)`) may cause errors because it can be exhausted after one use. Convert the iterator to a list before passing it to `cv`.
++
+     ----------
+     estimator : estimator instance
+         An unfitted estimator.
+@@ -324,3 +329,23 @@ class SequentialFeatureSelector(SelectorMixin, MetaEstimatorMixin, BaseEstimator
+         return {
+             "allow_nan": _safe_tags(self.estimator, key="allow_nan"),
+         }
++def __init__(
++    self,
++    estimator,
++    *,
++    n_features_to_select="warn",
++    tol=None,
++    direction="forward",
++    scoring=None,
++    cv=5,
++    n_jobs=None,
++):
++    if not (isinstance(cv, (int, str)) or hasattr(cv, "split")) and hasattr(cv, "__iter__"):
++        cv = list(cv)
++    self.estimator = estimator
++    self.n_features_to_select = n_features_to_select
++    self.tol = tol
++    self.direction = direction
++    self.scoring = scoring
++    self.cv = cv
++    self.n_jobs = n_jobs

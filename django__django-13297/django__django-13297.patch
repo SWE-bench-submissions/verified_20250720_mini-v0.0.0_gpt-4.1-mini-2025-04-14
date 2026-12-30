@@ -1,0 +1,76 @@
+diff --git a/django/contrib/sitemaps/__init__.py b/django/contrib/sitemaps/__init__.py
+index 27756d9d96..b40ad806ed 100644
+--- a/django/contrib/sitemaps/__init__.py
++++ b/django/contrib/sitemaps/__init__.py
+@@ -168,7 +168,7 @@ class Sitemap:
+         if callable(self.lastmod):
+             try:
+                 return max([self.lastmod(item) for item in self.items()])
+-            except TypeError:
++            except (TypeError, ValueError):
+                 return None
+         else:
+             return self.lastmod
+diff --git a/django/contrib/sites/models.py b/django/contrib/sites/models.py
+index e1544f1fa2..50aa479705 100644
+--- a/django/contrib/sites/models.py
++++ b/django/contrib/sites/models.py
+@@ -77,6 +77,8 @@ class SiteManager(models.Manager):
+ 
+ 
+ class Site(models.Model):
++    class Meta:
++        app_label = "sites"
+ 
+     domain = models.CharField(
+         _("domain name"),
+diff --git a/run_tests.py b/run_tests.py
+new file mode 100644
+index 0000000000..0bbfb933bd
+--- /dev/null
++++ b/run_tests.py
+@@ -0,0 +1,13 @@
++import os
++import django
++from django.test.utils import get_runner
++from django.conf import settings
++import sys
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'tests.i18n.sampleproject.sampleproject.settings'
++django.setup()
++
++TestRunner = get_runner(settings)
++test_runner = TestRunner()
++failures = test_runner.run_tests(['tests.sitemaps_tests.test_http'])
++sys.exit(bool(failures))
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/sitemaps_tests/test_settings.py b/tests/sitemaps_tests/test_settings.py
+new file mode 100644
+index 0000000000..5c27edc4af
+--- /dev/null
++++ b/tests/sitemaps_tests/test_settings.py
+@@ -0,0 +1,22 @@
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.sites',
++    'django.contrib.sitemaps',
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++
++SITE_ID = 1
++
++SECRET_KEY = 'testsecretkey'
++
++MIDDLEWARE = []
++
++ROOT_URLCONF = 'tests.sitemaps_tests.urls'
++
++USE_TZ = True

@@ -1,0 +1,279 @@
+diff --git a/django/contrib/staticfiles/storage.py b/django/contrib/staticfiles/storage.py
+index 494890cc23..564918e95e 100644
+--- a/django/contrib/staticfiles/storage.py
++++ b/django/contrib/staticfiles/storage.py
+@@ -201,6 +201,7 @@ class HashedFilesMixin:
+         return converter
+ 
+     def post_process(self, paths, dry_run=False, **options):
++        yielded = set()
+         """
+         Post process the given dictionary of files (called from collectstatic).
+ 
+@@ -229,6 +230,9 @@ class HashedFilesMixin:
+         # Do a single pass first. Post-process all files once, then repeat for
+         # adjustable files.
+         for name, hashed_name, processed, _ in self._post_process(paths, adjustable_paths, hashed_files):
++            if name in yielded:
++                continue
++            yielded.add(name)
+             yield name, hashed_name, processed
+ 
+         paths = {path: paths[path] for path in adjustable_paths}
+@@ -236,6 +240,9 @@ class HashedFilesMixin:
+         for i in range(self.max_post_process_passes):
+             substitutions = False
+             for name, hashed_name, processed, subst in self._post_process(paths, adjustable_paths, hashed_files):
++                if name in yielded:
++                    continue
++                yielded.add(name)
+                 yield name, hashed_name, processed
+                 substitutions = substitutions or subst
+ 
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/logging_tests/tests.py b/tests/logging_tests/tests.py
+index e565905795..8c5fa33d96 100644
+--- a/tests/logging_tests/tests.py
++++ b/tests/logging_tests/tests.py
+@@ -468,7 +468,7 @@ class SetupConfigureLogging(SimpleTestCase):
+         from django import setup
+         try:
+             with override_settings(
+-                LOGGING_CONFIG='logging_tests.tests.dictConfig',
++                LOGGING_CONFIG='logging_tests.staticfiles_tests.dictConfig',
+             ):
+                 setup()
+         finally:
+diff --git a/tests/redirects_tests/tests.py b/tests/redirects_tests/tests.py
+index b9c5e04334..eb399abeb7 100644
+--- a/tests/redirects_tests/tests.py
++++ b/tests/redirects_tests/tests.py
+@@ -77,7 +77,7 @@ class OverriddenRedirectFallbackMiddleware(RedirectFallbackMiddleware):
+     response_redirect_class = HttpResponseRedirect
+ 
+ 
+-@modify_settings(MIDDLEWARE={'append': 'redirects_tests.tests.OverriddenRedirectFallbackMiddleware'})
++@modify_settings(MIDDLEWARE={'append': 'redirects_tests.staticfiles_tests.OverriddenRedirectFallbackMiddleware'})
+ @override_settings(SITE_ID=1)
+ class OverriddenRedirectMiddlewareTests(TestCase):
+ 
+diff --git a/tests/staticfiles_tests/settings.py b/tests/staticfiles_tests/settings.py
+index 3bd581824d..408048982e 100644
+--- a/tests/staticfiles_tests/settings.py
++++ b/tests/staticfiles_tests/settings.py
+@@ -20,11 +20,21 @@ TEST_SETTINGS = {
+     ],
+     'INSTALLED_APPS': [
+         'django.contrib.staticfiles',
+-        'staticfiles_tests',
+-        'staticfiles_tests.apps.test',
+-        'staticfiles_tests.apps.no_label',
++        'tests.staticfiles_tests',
++        'tests.staticfiles_tests.apps.test',
++        'tests.staticfiles_tests.apps.no_label',
+     ],
+     # In particular, AuthenticationMiddleware can't be used because
+     # contrib.auth isn't in INSTALLED_APPS.
+     'MIDDLEWARE': [],
+ }
++
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [],
++        },
++    },
++]
+diff --git a/tests/staticfiles_tests/test_forms.py b/tests/staticfiles_tests/test_forms.py
+index 1fbcbe164c..b6c171f354 100644
+--- a/tests/staticfiles_tests/test_forms.py
++++ b/tests/staticfiles_tests/test_forms.py
+@@ -14,7 +14,7 @@ class StaticTestStorage(storage.StaticFilesStorage):
+ @override_settings(
+     STATIC_URL='http://media.example.com/static/',
+     INSTALLED_APPS=('django.contrib.staticfiles',),
+-    STATICFILES_STORAGE='staticfiles_tests.test_forms.StaticTestStorage',
++    STATICFILES_STORAGE='tests.staticfiles_tests.test_forms.StaticTestStorage',
+ )
+ class StaticFilesFormsMediaTestCase(SimpleTestCase):
+     def test_absolute_url(self):
+diff --git a/tests/staticfiles_tests/test_liveserver.py b/tests/staticfiles_tests/test_liveserver.py
+index 970121f2da..680432d992 100644
+--- a/tests/staticfiles_tests/test_liveserver.py
++++ b/tests/staticfiles_tests/test_liveserver.py
+@@ -90,7 +90,7 @@ class StaticLiveServerView(LiveServerBase):
+         return urlopen(self.live_server_url + url)
+ 
+     # The test is going to access a static file stored in this application.
+-    @modify_settings(INSTALLED_APPS={'append': 'staticfiles_tests.apps.test'})
++    @modify_settings(INSTALLED_APPS={'append': 'tests.staticfiles_tests.apps.test'})
+     def test_collectstatic_emulation(self):
+         """
+         StaticLiveServerTestCase use of staticfiles' serve() allows it
+diff --git a/tests/staticfiles_tests/test_management.py b/tests/staticfiles_tests/test_management.py
+index a94f51e4dd..08c8aeb97b 100644
+--- a/tests/staticfiles_tests/test_management.py
++++ b/tests/staticfiles_tests/test_management.py
+@@ -99,15 +99,15 @@ class TestFindStatic(TestDefaults, CollectionTestCase):
+         self.assertIn("Looking in the following locations:", lines[3])
+         searched_locations = ', '.join(lines[4:])
+         # AppDirectoriesFinder searched locations
+-        self.assertIn(os.path.join('staticfiles_tests', 'apps', 'test', 'static'), searched_locations)
+-        self.assertIn(os.path.join('staticfiles_tests', 'apps', 'no_label', 'static'), searched_locations)
++        self.assertIn(os.path.join('tests.staticfiles_tests', 'apps', 'test', 'static'), searched_locations)
++        self.assertIn(os.path.join('tests.staticfiles_tests', 'apps', 'no_label', 'static'), searched_locations)
+         # FileSystemFinder searched locations
+         self.assertIn(TEST_SETTINGS['STATICFILES_DIRS'][1][1], searched_locations)
+         self.assertIn(TEST_SETTINGS['STATICFILES_DIRS'][0], searched_locations)
+         self.assertIn(str(TEST_SETTINGS['STATICFILES_DIRS'][2]), searched_locations)
+         # DefaultStorageFinder searched locations
+         self.assertIn(
+-            os.path.join('staticfiles_tests', 'project', 'site_media', 'media'),
++            os.path.join('tests.staticfiles_tests', 'project', 'site_media', 'media'),
+             searched_locations
+         )
+ 
+@@ -130,7 +130,7 @@ class TestConfiguration(StaticFilesTestCase):
+                 self.assertTrue(command.is_local_storage())
+ 
+             storage.staticfiles_storage._wrapped = empty
+-            with self.settings(STATICFILES_STORAGE='staticfiles_tests.storage.DummyStorage'):
++            with self.settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.DummyStorage'):
+                 command = collectstatic.Command()
+                 self.assertFalse(command.is_local_storage())
+ 
+@@ -248,7 +248,7 @@ class TestCollectionClear(CollectionTestCase):
+         shutil.rmtree(settings.STATIC_ROOT)
+         super().run_collectstatic(clear=True)
+ 
+-    @override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.PathNotImplementedStorage')
++    @override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.PathNotImplementedStorage')
+     def test_handle_path_notimplemented(self):
+         self.run_collectstatic()
+         self.assertFileNotFound('cleared.txt')
+@@ -330,8 +330,8 @@ class TestCollectionExcludeNoDefaultIgnore(TestDefaults, CollectionTestCase):
+ 
+ 
+ @override_settings(INSTALLED_APPS=[
+-    'staticfiles_tests.apps.staticfiles_config.IgnorePatternsAppConfig',
+-    'staticfiles_tests.apps.test',
++    'tests.staticfiles_tests.apps.staticfiles_config.IgnorePatternsAppConfig',
++    'tests.staticfiles_tests.apps.test',
+ ])
+ class TestCollectionCustomIgnorePatterns(CollectionTestCase):
+     def test_custom_ignore_patterns(self):
+@@ -363,7 +363,7 @@ class TestCollectionFilesOverride(CollectionTestCase):
+     Check for proper handling of apps order in installed apps even if file modification
+     dates are in different order:
+         'staticfiles_test_app',
+-        'staticfiles_tests.apps.no_label',
++        'tests.staticfiles_tests.apps.no_label',
+     """
+     def setUp(self):
+         self.temp_dir = tempfile.mkdtemp()
+@@ -468,7 +468,7 @@ class TestCollectionOverwriteWarning(CollectionTestCase):
+             self.assertNotIn(self.warning_string, output)
+ 
+ 
+-@override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.DummyStorage')
++@override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.DummyStorage')
+ class TestCollectionNonLocalStorage(TestNoFilesCreated, CollectionTestCase):
+     """
+     Tests for a Storage that implements get_modified_time() but not path()
+@@ -484,7 +484,7 @@ class TestCollectionNonLocalStorage(TestNoFilesCreated, CollectionTestCase):
+ 
+ class TestCollectionNeverCopyStorage(CollectionTestCase):
+ 
+-    @override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.NeverCopyRemoteStorage')
++    @override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.NeverCopyRemoteStorage')
+     def test_skips_newer_files_in_remote_storage(self):
+         """
+         collectstatic skips newer files in a remote storage.
+@@ -548,7 +548,7 @@ class TestCollectionLinks(TestDefaults, CollectionTestCase):
+         self.run_collectstatic(clear=True)
+         self.assertFalse(os.path.lexists(broken_symlink_path))
+ 
+-    @override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.PathNotImplementedStorage')
++    @override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.PathNotImplementedStorage')
+     def test_no_remote_link(self):
+         with self.assertRaisesMessage(CommandError, "Can't symlink to a remote destination."):
+             self.run_collectstatic()
+diff --git a/tests/staticfiles_tests/test_storage.py b/tests/staticfiles_tests/test_storage.py
+index dc45a0b839..34917677b8 100644
+--- a/tests/staticfiles_tests/test_storage.py
++++ b/tests/staticfiles_tests/test_storage.py
+@@ -230,7 +230,7 @@ class TestHashedFiles:
+         self.assertPostCondition()
+ 
+ 
+-@override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.ExtraPatternsStorage')
++@override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.ExtraPatternsStorage')
+ class TestExtraPatternsStorage(CollectionTestCase):
+ 
+     def setUp(self):
+@@ -387,7 +387,7 @@ class TestCollectionManifestStorage(TestHashedFiles, CollectionTestCase):
+         )
+ 
+ 
+-@override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.NoneHashStorage')
++@override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.NoneHashStorage')
+ class TestCollectionNoneHashStorage(CollectionTestCase):
+     hashed_file_path = hashed_file_path
+ 
+@@ -396,7 +396,7 @@ class TestCollectionNoneHashStorage(CollectionTestCase):
+         self.assertEqual(relpath, 'cached/styles.css')
+ 
+ 
+-@override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.SimpleStorage')
++@override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.SimpleStorage')
+ class TestCollectionSimpleStorage(CollectionTestCase):
+     hashed_file_path = hashed_file_path
+ 
+@@ -495,7 +495,7 @@ class TestStaticFilePermissions(CollectionTestCase):
+     @override_settings(
+         FILE_UPLOAD_PERMISSIONS=0o655,
+         FILE_UPLOAD_DIRECTORY_PERMISSIONS=0o765,
+-        STATICFILES_STORAGE='staticfiles_tests.test_storage.CustomStaticFilesStorage',
++        STATICFILES_STORAGE='tests.staticfiles_tests.test_storage.CustomStaticFilesStorage',
+     )
+     def test_collect_static_files_subclass_of_static_storage(self):
+         call_command('collectstatic', **self.command_params)
+diff --git a/tests/staticfiles_tests/test_templatetags.py b/tests/staticfiles_tests/test_templatetags.py
+index cd3f7d4bfa..87bca9fe89 100644
+--- a/tests/staticfiles_tests/test_templatetags.py
++++ b/tests/staticfiles_tests/test_templatetags.py
+@@ -10,7 +10,7 @@ class TestTemplateTag(StaticFilesTestCase):
+         self.assertStaticRenders("testfile.txt", "/static/testfile.txt")
+         self.assertStaticRenders("special?chars&quoted.html", "/static/special%3Fchars%26quoted.html")
+ 
+-    @override_settings(STATICFILES_STORAGE='staticfiles_tests.storage.QueryStringStorage')
++    @override_settings(STATICFILES_STORAGE='tests.staticfiles_tests.storage.QueryStringStorage')
+     def test_template_tag_escapes(self):
+         """
+         Storage.url() should return an encoded path and might be overridden
+diff --git a/tests/staticfiles_tests/test_views.py b/tests/staticfiles_tests/test_views.py
+index d16f4a2cec..16d05304f0 100644
+--- a/tests/staticfiles_tests/test_views.py
++++ b/tests/staticfiles_tests/test_views.py
+@@ -7,7 +7,7 @@ from django.test import override_settings
+ from .cases import StaticFilesTestCase, TestDefaults
+ 
+ 
+-@override_settings(ROOT_URLCONF='staticfiles_tests.urls.default')
++@override_settings(ROOT_URLCONF='tests.staticfiles_tests.urls.default')
+ class TestServeStatic(StaticFilesTestCase):
+     """
+     Test static asset serving view.
+@@ -38,7 +38,7 @@ class TestServeStaticWithDefaultURL(TestDefaults, TestServeStatic):
+     """
+ 
+ 
+-@override_settings(DEBUG=True, ROOT_URLCONF='staticfiles_tests.urls.helper')
++@override_settings(DEBUG=True, ROOT_URLCONF='tests.staticfiles_tests.urls.helper')
+ class TestServeStaticWithURLHelper(TestDefaults, TestServeStatic):
+     """
+     Test static asset serving view with staticfiles_urlpatterns helper.

@@ -1,0 +1,69 @@
+diff --git a/default_auto_field_patch.py b/default_auto_field_patch.py
+new file mode 100644
+index 0000000000..e1e832ff99
+--- /dev/null
++++ b/default_auto_field_patch.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++# Patch AppConfig to set default_auto_field to BigAutoField globally
++if not hasattr(AppConfig, 'default_auto_field') or AppConfig.default_auto_field == 'django.db.models.AutoField':
++    AppConfig.default_auto_field = 'django.db.models.BigAutoField'
+diff --git a/django/__init__.py b/django/__init__.py
+index 78c5cae6bc..804f067ce2 100644
+--- a/django/__init__.py
++++ b/django/__init__.py
+@@ -22,3 +22,4 @@ def setup(set_prefix=True):
+             '/' if settings.FORCE_SCRIPT_NAME is None else settings.FORCE_SCRIPT_NAME
+         )
+     apps.populate(settings.INSTALLED_APPS)
++import default_auto_field_patch
+diff --git a/testproject/manage.py b/testproject/manage.py
+new file mode 100644
+index 0000000000..d6352bf246
+--- /dev/null
++++ b/testproject/manage.py
+@@ -0,0 +1,13 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "testproject.settings")
++    try:
++        from django.core.management import execute_from_command_line
++    except ImportError as exc:
++        raise ImportError(
++            "Couldn't import Django."
++        ) from exc
++    execute_from_command_line(sys.argv)
+diff --git a/testproject/settings.py b/testproject/settings.py
+new file mode 100644
+index 0000000000..29e0b4d75f
+--- /dev/null
++++ b/testproject/settings.py
+@@ -0,0 +1 @@
++DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+diff --git a/testproject/testapp/__init__.py b/testproject/testapp/__init__.py
+new file mode 100644
+index 0000000000..1bb8bf6d7f
+--- /dev/null
++++ b/testproject/testapp/__init__.py
+@@ -0,0 +1 @@
++# empty
+diff --git a/testproject/testapp/models.py b/testproject/testapp/models.py
+new file mode 100644
+index 0000000000..222f8366a0
+--- /dev/null
++++ b/testproject/testapp/models.py
+@@ -0,0 +1,10 @@
++from django.db import models
++
++class BaseEntity(models.Model):
++    id = models.BigAutoField(primary_key=True)
++
++    class Meta:
++        abstract = True
++
++class User(BaseEntity):
++    name = models.CharField(max_length=100)

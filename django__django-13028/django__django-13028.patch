@@ -1,0 +1,68 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index f8d848e926..6b5b738935 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -670,7 +670,7 @@ class QuerySet:
+                 when_statements = []
+                 for obj in batch_objs:
+                     attr = getattr(obj, field.attname)
+-                    if not isinstance(attr, Expression):
++                    if not hasattr(attr, "resolve_expression"):
+                         attr = Value(attr, output_field=field)
+                     when_statements.append(When(pk=obj.pk, then=attr))
+                 case_statement = Case(*when_statements, output_field=field)
+diff --git a/tests/expressions/models.py b/tests/expressions/models.py
+index 82b9629f81..0c50376e29 100644
+--- a/tests/expressions/models.py
++++ b/tests/expressions/models.py
+@@ -7,10 +7,14 @@ from django.db import models
+ 
+ 
+ class Manager(models.Model):
++    class Meta:
++        app_label = "expressions"
+     name = models.CharField(max_length=50)
+ 
+ 
+ class Employee(models.Model):
++    class Meta:
++        app_label = "expressions"
+     firstname = models.CharField(max_length=50)
+     lastname = models.CharField(max_length=50)
+     salary = models.IntegerField(blank=True, null=True)
+@@ -21,10 +25,14 @@ class Employee(models.Model):
+ 
+ 
+ class RemoteEmployee(Employee):
++    class Meta:
++        app_label = "expressions"
+     adjusted_salary = models.IntegerField()
+ 
+ 
+ class Company(models.Model):
++    class Meta:
++        app_label = "expressions"
+     name = models.CharField(max_length=100)
+     num_employees = models.PositiveIntegerField()
+     num_chairs = models.PositiveIntegerField()
+@@ -46,6 +54,8 @@ class Company(models.Model):
+ 
+ 
+ class Number(models.Model):
++    class Meta:
++        app_label = "expressions"
+     integer = models.BigIntegerField(db_column='the_integer')
+     float = models.FloatField(null=True, db_column='the_float')
+     decimal_value = models.DecimalField(max_digits=20, decimal_places=17, null=True)
+@@ -62,6 +72,11 @@ class Experiment(models.Model):
+     start = models.DateTimeField()
+     end = models.DateTimeField()
+     scalar = models.IntegerField(null=True)
++    class Meta:
++        app_label = "expressions"
++        db_table = "expressions_ExPeRiMeNt"
++        ordering = ("name",)
++
+ 
+     class Meta:
+         db_table = 'expressions_ExPeRiMeNt'

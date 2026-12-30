@@ -1,0 +1,726 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index a199e45d40..459bc896ba 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -2078,121 +2078,6 @@ class SpanSelector(_SelectorWidget):
+ 
+         rectprops['animated'] = self.useblit
+ 
+-        self.direction = direction
+-
+-        self._rect = None
+-        self.visible = True
+-        self._extents_on_press = None
+-
+-        # self._pressv is deprecated and we don't use it internally anymore
+-        # but we maintain it until it is removed
+-        self._pressv = None
+-
+-        self._rectprops = rectprops
+-        self.onmove_callback = onmove_callback
+-        self.minspan = minspan
+-
+-        self.handle_grab_distance = handle_grab_distance
+-        self._interactive = interactive
+-        self.drag_from_anywhere = drag_from_anywhere
+-
+-        # Reset canvas so that `new_axes` connects events.
+-        self.canvas = None
+-        self.artists = []
+-        self.new_axes(ax)
+-
+-        # Setup handles
+-        props = dict(color=rectprops.get('facecolor', 'r'))
+-        props.update(cbook.normalize_kwargs(handle_props, Line2D._alias_map))
+-
+-        if self._interactive:
+-            self._edge_order = ['min', 'max']
+-            self._setup_edge_handle(props)
+-
+-        self._active_handle = None
+-
+-        # prev attribute is deprecated but we still need to maintain it
+-        self._prev = (0, 0)
+-
+-    rect = _api.deprecate_privatize_attribute("3.5")
+-
+-    rectprops = _api.deprecate_privatize_attribute("3.5")
+-
+-    active_handle = _api.deprecate_privatize_attribute("3.5")
+-
+-    pressv = _api.deprecate_privatize_attribute("3.5")
+-
+-    span_stays = _api.deprecated("3.5")(
+-        property(lambda self: self._interactive)
+-        )
+-
+-    prev = _api.deprecate_privatize_attribute("3.5")
+-
+-    def new_axes(self, ax):
+-        """Set SpanSelector to operate on a new Axes."""
+-        self.ax = ax
+-        if self.canvas is not ax.figure.canvas:
+-            if self.canvas is not None:
+-                self.disconnect_events()
+-
+-            self.canvas = ax.figure.canvas
+-            self.connect_default_events()
+-
+-        if self.direction == 'horizontal':
+-            trans = ax.get_xaxis_transform()
+-            w, h = 0, 1
+-        else:
+-            trans = ax.get_yaxis_transform()
+-            w, h = 1, 0
+-        self._rect = Rectangle((0, 0), w, h,
+-                               transform=trans,
+-                               visible=False,
+-                               **self._rectprops)
+-
+-        self.ax.add_patch(self._rect)
+-        if len(self.artists) > 0:
+-            self.artists[0] = self._rect
+-        else:
+-            self.artists.append(self._rect)
+-
+-    def _setup_edge_handle(self, props):
+-        self._edge_handles = ToolLineHandles(self.ax, self.extents,
+-                                             direction=self.direction,
+-                                             line_props=props,
+-                                             useblit=self.useblit)
+-        self.artists.extend([line for line in self._edge_handles.artists])
+-
+-    def _press(self, event):
+-        """Button press event handler."""
+-        if self._interactive and self._rect.get_visible():
+-            self._set_active_handle(event)
+-        else:
+-            self._active_handle = None
+-
+-        if self._active_handle is None or not self._interactive:
+-            # Clear previous rectangle before drawing new rectangle.
+-            self.update()
+-
+-        v = event.xdata if self.direction == 'horizontal' else event.ydata
+-        # self._pressv and self._prev are deprecated but we still need to
+-        # maintain them
+-        self._pressv = v
+-        self._prev = self._get_data(event)
+-
+-        if self._active_handle is None:
+-            # when the press event outside the span, we initially set the
+-            # visibility to False and extents to (v, v)
+-            # update will be called when setting the extents
+-            self.visible = False
+-            self.extents = v, v
+-            # We need to set the visibility back, so the span selector will be
+-            # drawn when necessary (span width > 0)
+-            self.visible = True
+-        else:
+-            self.set_visible(True)
+-
+-        return False
+-
+     @property
+     def direction(self):
+         """Direction of the span selector: 'vertical' or 'horizontal'."""
+@@ -2852,42 +2737,21 @@ class RectangleSelector(_SelectorWidget):
+         x0, y0, width, height = self._rect_bbox
+         xmin, xmax = sorted([x0, x0 + width])
+         ymin, ymax = sorted([y0, y0 + height])
+-        return xmin, xmax, ymin, ymax
+-
+-    @extents.setter
+-    def extents(self, extents):
+-        # Update displayed shape
+-        self._draw_shape(extents)
+-        # Update displayed handles
+-        self._corner_handles.set_data(*self.corners)
+-        self._edge_handles.set_data(*self.edge_centers)
+-        self._center_handle.set_data(*self.center)
+-        self.set_visible(self.visible)
+-        self.update()
+-
+-    draw_shape = _api.deprecate_privatize_attribute('3.5')
+-
+     def _draw_shape(self, extents):
+         x0, x1, y0, y1 = extents
+         xmin, xmax = sorted([x0, x1])
+         ymin, ymax = sorted([y0, y1])
+-        xlim = sorted(self.ax.get_xlim())
+-        ylim = sorted(self.ax.get_ylim())
+-
+-        xmin = max(xlim[0], xmin)
+-        ymin = max(ylim[0], ymin)
+-        xmax = min(xmax, xlim[1])
+-        ymax = min(ymax, ylim[1])
+-
+-        if self._drawtype == 'box':
+-            self._to_draw.set_x(xmin)
+-            self._to_draw.set_y(ymin)
+-            self._to_draw.set_width(xmax - xmin)
+-            self._to_draw.set_height(ymax - ymin)
+-
+-        elif self._drawtype == 'line':
+-            self._to_draw.set_data([xmin, xmax], [ymin, ymax])
+-
++        self._to_draw.set_x(xmin)
++        self._to_draw.set_y(ymin)
++        self._to_draw.set_width(xmax - xmin)
++        self._to_draw.set_height(ymax - ymin)
++        if hasattr(self, "_edge_handles") and self._edge_handles is not None:
++            if self._direction == "horizontal":
++                self._edge_handles.set_data((xmin, xmax))
++            else:
++                self._edge_handles.set_data((ymin, ymax))
++        if hasattr(self, "_center_handle") and self._center_handle is not None:
++            self._center_handle.set_data((xmin + xmax) / 2, (ymin + ymax) / 2)
+     def _set_active_handle(self, event):
+         """Set active handle based on the location of the mouse event."""
+         # Note: event.xdata/ydata in data coordinates, event.x/y in pixels
+@@ -2987,423 +2851,140 @@ class EllipseSelector(RectangleSelector):
+     _shape_klass = Ellipse
+     draw_shape = _api.deprecate_privatize_attribute('3.5')
+ 
++
+     def _draw_shape(self, extents):
+         x0, x1, y0, y1 = extents
+         xmin, xmax = sorted([x0, x1])
+         ymin, ymax = sorted([y0, y1])
+-        center = [x0 + (x1 - x0) / 2., y0 + (y1 - y0) / 2.]
+-        a = (xmax - xmin) / 2.
+-        b = (ymax - ymin) / 2.
+-
+-        if self._drawtype == 'box':
+-            self._to_draw.center = center
+-            self._to_draw.width = 2 * a
+-            self._to_draw.height = 2 * b
+-        else:
+-            rad = np.deg2rad(np.arange(31) * 12)
+-            x = a * np.cos(rad) + center[0]
+-            y = b * np.sin(rad) + center[1]
+-            self._to_draw.set_data(x, y)
+-
+-    @property
+-    def _rect_bbox(self):
+-        if self._drawtype == 'box':
+-            x, y = self._to_draw.center
+-            width = self._to_draw.width
+-            height = self._to_draw.height
+-            return x - width / 2., y - height / 2., width, height
+-        else:
+-            x, y = self._to_draw.get_data()
+-            x0, x1 = min(x), max(x)
+-            y0, y1 = min(y), max(y)
+-            return x0, y0, x1 - x0, y1 - y0
+-
+-
+-class LassoSelector(_SelectorWidget):
+-    """
+-    Selection curve of an arbitrary shape.
+-
+-    For the selector to remain responsive you must keep a reference to it.
+-
+-    The selected path can be used in conjunction with `~.Path.contains_point`
+-    to select data points from an image.
+-
+-    In contrast to `Lasso`, `LassoSelector` is written with an interface
+-    similar to `RectangleSelector` and `SpanSelector`, and will continue to
+-    interact with the axes until disconnected.
+-
+-    Example usage::
+-
+-        ax = plt.subplot()
+-        ax.plot(x, y)
+-
+-        def onselect(verts):
+-            print(verts)
+-        lasso = LassoSelector(ax, onselect)
+-
+-    Parameters
+-    ----------
+-    ax : `~matplotlib.axes.Axes`
+-        The parent axes for the widget.
+-    onselect : function
+-        Whenever the lasso is released, the *onselect* function is called and
+-        passed the vertices of the selected path.
+-    button : `.MouseButton` or list of `.MouseButton`, optional
+-        The mouse buttons used for rectangle selection.  Default is ``None``,
+-        which corresponds to all buttons.
+-    """
+-
+-    def __init__(self, ax, onselect=None, useblit=True, lineprops=None,
+-                 button=None):
+-        super().__init__(ax, onselect, useblit=useblit, button=button)
+-        self.verts = None
+-        if lineprops is None:
+-            lineprops = dict()
+-        # self.useblit may be != useblit, if the canvas doesn't support blit.
+-        lineprops.update(animated=self.useblit, visible=False)
+-        self.line = Line2D([], [], **lineprops)
+-        self.ax.add_line(self.line)
+-        self.artists = [self.line]
+-
+-    def onpress(self, event):
+-        self.press(event)
+-
+-    def _press(self, event):
+-        self.verts = [self._get_data(event)]
+-        self.line.set_visible(True)
+-
+-    def onrelease(self, event):
+-        self.release(event)
+-
+-    def _release(self, event):
+-        if self.verts is not None:
+-            self.verts.append(self._get_data(event))
+-            self.onselect(self.verts)
+-        self.line.set_data([[], []])
+-        self.line.set_visible(False)
+-        self.verts = None
+-
+-    def _onmove(self, event):
+-        if self.verts is None:
+-            return
+-        self.verts.append(self._get_data(event))
+-
+-        self.line.set_data(list(zip(*self.verts)))
+-
++        self._to_draw.set_x(xmin)
++        self._to_draw.set_y(ymin)
++        self._to_draw.set_width(xmax - xmin)
++        self._to_draw.set_height(ymax - ymin)
++        if hasattr(self, '_edge_handles') and self._edge_handles is not None:
++            if self._direction == "horizontal":
++                self._edge_handles.set_data((xmin, xmax))
++            else:
++                self._edge_handles.set_data((ymin, ymax))
++        if hasattr(self, '_center_handle') and self._center_handle is not None:
++            self._center_handle.set_data((xmin + xmax) / 2, (ymin + ymax) / 2)
+         self.update()
++    def new_axes(self, ax):
++        """Set SpanSelector to operate on a new Axes."""
++        self.ax = ax
++        if self.canvas is not ax.figure.canvas:
++            if self.canvas is not None:
++                self.disconnect_events()
+ 
++            self.canvas = ax.figure.canvas
++            self.connect_default_events()
+ 
+-class PolygonSelector(_SelectorWidget):
+-    """
+-    Select a polygon region of an axes.
+-
+-    Place vertices with each mouse click, and make the selection by completing
+-    the polygon (clicking on the first vertex). Once drawn individual vertices
+-    can be moved by clicking and dragging with the left mouse button, or
+-    removed by clicking the right mouse button.
+-
+-    In addition, the following modifier keys can be used:
+-
+-    - Hold *ctrl* and click and drag a vertex to reposition it before the
+-      polygon has been completed.
+-    - Hold the *shift* key and click and drag anywhere in the axes to move
+-      all vertices.
+-    - Press the *esc* key to start a new polygon.
+-
+-    For the selector to remain responsive you must keep a reference to it.
+-
+-    Parameters
+-    ----------
+-    ax : `~matplotlib.axes.Axes`
+-        The parent axes for the widget.
+-    onselect : function
+-        When a polygon is completed or modified after completion,
+-        the *onselect* function is called and passed a list of the vertices as
+-        ``(xdata, ydata)`` tuples.
+-    useblit : bool, default: False
+-    lineprops : dict, default: \
+-``dict(color='k', linestyle='-', linewidth=2, alpha=0.5)``.
+-        Artist properties for the line representing the edges of the polygon.
+-    markerprops : dict, default: \
+-``dict(marker='o', markersize=7, mec='k', mfc='k', alpha=0.5)``.
+-        Artist properties for the markers drawn at the vertices of the polygon.
+-    vertex_select_radius : float, default: 15px
+-        A vertex is selected (to complete the polygon or to move a vertex) if
+-        the mouse click is within *vertex_select_radius* pixels of the vertex.
+-
+-    Examples
+-    --------
+-    :doc:`/gallery/widgets/polygon_selector_demo`
+-
+-    Notes
+-    -----
+-    If only one point remains after removing points, the selector reverts to an
+-    incomplete state and you can start drawing a new polygon from the existing
+-    point.
+-    """
+-
+-    def __init__(self, ax, onselect, useblit=False,
+-                 lineprops=None, markerprops=None, vertex_select_radius=15):
+-        # The state modifiers 'move', 'square', and 'center' are expected by
+-        # _SelectorWidget but are not supported by PolygonSelector
+-        # Note: could not use the existing 'move' state modifier in-place of
+-        # 'move_all' because _SelectorWidget automatically discards 'move'
+-        # from the state on button release.
+-        state_modifier_keys = dict(clear='escape', move_vertex='control',
+-                                   move_all='shift', move='not-applicable',
+-                                   square='not-applicable',
+-                                   center='not-applicable')
+-        super().__init__(ax, onselect, useblit=useblit,
+-                         state_modifier_keys=state_modifier_keys)
+-
+-        self._xs, self._ys = [0], [0]
+-        self._polygon_completed = False
+-
+-        if lineprops is None:
+-            lineprops = dict(color='k', linestyle='-', linewidth=2, alpha=0.5)
+-        lineprops['animated'] = self.useblit
+-        self.line = Line2D(self._xs, self._ys, **lineprops)
+-        self.ax.add_line(self.line)
+-
+-        if markerprops is None:
+-            markerprops = dict(markeredgecolor='k',
+-                               markerfacecolor=lineprops.get('color', 'k'))
+-        self._polygon_handles = ToolHandles(self.ax, self._xs, self._ys,
+-                                            useblit=self.useblit,
+-                                            marker_props=markerprops)
+-
+-        self._active_handle_idx = -1
+-        self.vertex_select_radius = vertex_select_radius
+-
+-        self.artists = [self.line, self._polygon_handles.artist]
+-        self.set_visible(True)
+-
+-    @property
+-    def _nverts(self):
+-        return len(self._xs)
+-
+-    def _remove_vertex(self, i):
+-        """Remove vertex with index i."""
+-        if (self._nverts > 2 and
+-                self._polygon_completed and
+-                i in (0, self._nverts - 1)):
+-            # If selecting the first or final vertex, remove both first and
+-            # last vertex as they are the same for a closed polygon
+-            self._xs.pop(0)
+-            self._ys.pop(0)
+-            self._xs.pop(-1)
+-            self._ys.pop(-1)
+-            # Close the polygon again by appending the new first vertex to the
+-            # end
+-            self._xs.append(self._xs[0])
+-            self._ys.append(self._ys[0])
++        if self.direction == 'horizontal':
++            trans = ax.get_xaxis_transform()
++            xmin, xmax = ax.get_xlim()
++            w, h = xmax - xmin, 1
++            xy = (xmin, 0)
+         else:
+-            self._xs.pop(i)
+-            self._ys.pop(i)
+-        if self._nverts <= 2:
+-            # If only one point left, return to incomplete state to let user
+-            # start drawing again
+-            self._polygon_completed = False
+-
+-    def _press(self, event):
+-        """Button press event handler."""
+-        # Check for selection of a tool handle.
+-        if ((self._polygon_completed or 'move_vertex' in self._state)
+-                and len(self._xs) > 0):
+-            h_idx, h_dist = self._polygon_handles.closest(event.x, event.y)
+-            if h_dist < self.vertex_select_radius:
+-                self._active_handle_idx = h_idx
+-        # Save the vertex positions at the time of the press event (needed to
+-        # support the 'move_all' state modifier).
+-        self._xs_at_press, self._ys_at_press = self._xs.copy(), self._ys.copy()
++            trans = ax.get_yaxis_transform()
++            ymin, ymax = ax.get_ylim()
++            w, h = 1, ymax - ymin
++            xy = (0, ymin)
++        self._rect = Rectangle(xy, w, h,
++                               transform=trans,
++                               visible=False,
++                               **self._rectprops)
+ 
+-    def _release(self, event):
+-        """Button release event handler."""
+-        # Release active tool handle.
+-        if self._active_handle_idx >= 0:
+-            if event.button == 3:
+-                self._remove_vertex(self._active_handle_idx)
+-                self._draw_polygon()
+-            self._active_handle_idx = -1
+-
+-        # Complete the polygon.
+-        elif (len(self._xs) > 3
+-              and self._xs[-1] == self._xs[0]
+-              and self._ys[-1] == self._ys[0]):
+-            self._polygon_completed = True
+-
+-        # Place new vertex.
+-        elif (not self._polygon_completed
+-              and 'move_all' not in self._state
+-              and 'move_vertex' not in self._state):
+-            self._xs.insert(-1, event.xdata)
+-            self._ys.insert(-1, event.ydata)
+-
+-        if self._polygon_completed:
+-            self.onselect(self.verts)
++        self.ax.add_patch(self._rect)
++    def new_axes(self, ax):
++        """Set SpanSelector to operate on a new Axes."""
++        self.ax = ax
++        if self.canvas is not ax.figure.canvas:
++            if self.canvas is not None:
++                self.disconnect_events()
+ 
+-    def onmove(self, event):
+-        """Cursor move event handler and validator."""
+-        # Method overrides _SelectorWidget.onmove because the polygon selector
+-        # needs to process the move callback even if there is no button press.
+-        # _SelectorWidget.onmove include logic to ignore move event if
+-        # _eventpress is None.
+-        if not self.ignore(event):
+-            event = self._clean_event(event)
+-            self._onmove(event)
+-            return True
+-        return False
++            self.canvas = ax.figure.canvas
++            self.connect_default_events()
+ 
+-    def _onmove(self, event):
+-        """Cursor move event handler."""
+-        # Move the active vertex (ToolHandle).
+-        if self._active_handle_idx >= 0:
+-            idx = self._active_handle_idx
+-            self._xs[idx], self._ys[idx] = event.xdata, event.ydata
+-            # Also update the end of the polygon line if the first vertex is
+-            # the active handle and the polygon is completed.
+-            if idx == 0 and self._polygon_completed:
+-                self._xs[-1], self._ys[-1] = event.xdata, event.ydata
+-
+-        # Move all vertices.
+-        elif 'move_all' in self._state and self._eventpress:
+-            dx = event.xdata - self._eventpress.xdata
+-            dy = event.ydata - self._eventpress.ydata
+-            for k in range(len(self._xs)):
+-                self._xs[k] = self._xs_at_press[k] + dx
+-                self._ys[k] = self._ys_at_press[k] + dy
++        if self.direction == 'horizontal':
++            trans = ax.get_xaxis_transform()
++            xmin, xmax = ax.get_xlim()
++            w, h = xmax - xmin, 1
++            xy = (xmin, 0)
++        else:
++            trans = ax.get_yaxis_transform()
++            ymin, ymax = ax.get_ylim()
++            w, h = 1, ymax - ymin
++            xy = (0, ymin)
++        self._rect = Rectangle(xy, w, h,
++                               transform=trans,
++                               visible=False,
++                               **self._rectprops)
+ 
+-        # Do nothing if completed or waiting for a move.
+-        elif (self._polygon_completed
+-              or 'move_vertex' in self._state or 'move_all' in self._state):
+-            return
++        self.ax.add_patch(self._rect)
++        self._interactive = interactive
++        self.drag_from_anywhere = drag_from_anywhere
+ 
+-        # Position pending vertex.
+-        else:
+-            # Calculate distance to the start vertex.
+-            x0, y0 = self.line.get_transform().transform((self._xs[0],
+-                                                          self._ys[0]))
+-            v0_dist = np.hypot(x0 - event.x, y0 - event.y)
+-            # Lock on to the start vertex if near it and ready to complete.
+-            if len(self._xs) > 3 and v0_dist < self.vertex_select_radius:
+-                self._xs[-1], self._ys[-1] = self._xs[0], self._ys[0]
+-            else:
+-                self._xs[-1], self._ys[-1] = event.xdata, event.ydata
++        # Setup handles
++        props = dict(color=rectprops.get('facecolor', 'r'))
++        props.update(cbook.normalize_kwargs(handle_props, Line2D._alias_map))
+ 
+-        self._draw_polygon()
++        if self._interactive:
++            self._edge_order = ['min', 'max']
++            self._setup_edge_handle(props)
+ 
+-    def _on_key_press(self, event):
+-        """Key press event handler."""
+-        # Remove the pending vertex if entering the 'move_vertex' or
+-        # 'move_all' mode
+-        if (not self._polygon_completed
+-                and ('move_vertex' in self._state or
+-                     'move_all' in self._state)):
+-            self._xs, self._ys = self._xs[:-1], self._ys[:-1]
+-            self._draw_polygon()
++        self._active_handle = None
+ 
+-    def _on_key_release(self, event):
+-        """Key release event handler."""
+-        # Add back the pending vertex if leaving the 'move_vertex' or
+-        # 'move_all' mode (by checking the released key)
+-        if (not self._polygon_completed
+-                and
+-                (event.key == self.state_modifier_keys.get('move_vertex')
+-                 or event.key == self.state_modifier_keys.get('move_all'))):
+-            self._xs.append(event.xdata)
+-            self._ys.append(event.ydata)
+-            self._draw_polygon()
+-        # Reset the polygon if the released key is the 'clear' key.
+-        elif event.key == self.state_modifier_keys.get('clear'):
+-            event = self._clean_event(event)
+-            self._xs, self._ys = [event.xdata], [event.ydata]
+-            self._polygon_completed = False
+-            self.set_visible(True)
++        # prev attribute is deprecated but we still need to maintain it
++        self._prev = (0, 0)
+ 
+-    def _draw_polygon(self):
+-        """Redraw the polygon based on the new vertex positions."""
+-        self.line.set_data(self._xs, self._ys)
+-        # Only show one tool handle at the start and end vertex of the polygon
+-        # if the polygon is completed or the user is locked on to the start
+-        # vertex.
+-        if (self._polygon_completed
+-                or (len(self._xs) > 3
+-                    and self._xs[-1] == self._xs[0]
+-                    and self._ys[-1] == self._ys[0])):
+-            self._polygon_handles.set_data(self._xs[:-1], self._ys[:-1])
+-        else:
+-            self._polygon_handles.set_data(self._xs, self._ys)
+-        self.update()
++        # Reset canvas so that `new_axes` connects events.
++        self.canvas = None
++        self.artists = []
++        self.new_axes(ax)
++    @_api.rename_parameter("3.5", "span_stays", "interactive")
++    def __init__(self, ax, onselect, direction, minspan=0, useblit=False,
++                 rectprops=None, onmove_callback=None, interactive=False,
++                 button=None, handle_props=None, handle_grab_distance=10,
++                 drag_from_anywhere=False):
+ 
+-    @property
+-    def verts(self):
+-        """The polygon vertices, as a list of ``(x, y)`` pairs."""
+-        return list(zip(self._xs[:-1], self._ys[:-1]))
++        super().__init__(ax, onselect, useblit=useblit, button=button)
+ 
++        if rectprops is None:
++            rectprops = dict(facecolor='red', alpha=0.5)
+ 
+-class Lasso(AxesWidget):
+-    """
+-    Selection curve of an arbitrary shape.
++        rectprops['animated'] = self.useblit
+ 
+-    The selected path can be used in conjunction with
+-    `~matplotlib.path.Path.contains_point` to select data points from an image.
++        self.direction = direction
+ 
+-    Unlike `LassoSelector`, this must be initialized with a starting
+-    point *xy*, and the `Lasso` events are destroyed upon release.
++        self._rect = None
++        self.visible = True
++        self._extents_on_press = None
+ 
+-    Parameters
+-    ----------
+-    ax : `~matplotlib.axes.Axes`
+-        The parent axes for the widget.
+-    xy : (float, float)
+-        Coordinates of the start of the lasso.
+-    callback : callable
+-        Whenever the lasso is released, the *callback* function is called and
+-        passed the vertices of the selected path.
+-    """
++        # self._pressv is deprecated and we don't use it internally anymore
++        # but we maintain it until it is removed
++        self._pressv = None
+ 
+-    def __init__(self, ax, xy, callback=None, useblit=True):
+-        super().__init__(ax)
++        self._rectprops = rectprops
++        self.onmove_callback = onmove_callback
++        self.minspan = minspan
+ 
+-        self.useblit = useblit and self.canvas.supports_blit
+-        if self.useblit:
+-            self.background = self.canvas.copy_from_bbox(self.ax.bbox)
++        self.handle_grab_distance = handle_grab_distance
++        self._interactive = interactive
++        self.drag_from_anywhere = drag_from_anywhere
+ 
+-        x, y = xy
+-        self.verts = [(x, y)]
+-        self.line = Line2D([x], [y], linestyle='-', color='black', lw=2)
+-        self.ax.add_line(self.line)
+-        self.callback = callback
+-        self.connect_event('button_release_event', self.onrelease)
+-        self.connect_event('motion_notify_event', self.onmove)
++        # Setup handles
++        props = dict(color=rectprops.get('facecolor', 'r'))
++        props.update(cbook.normalize_kwargs(handle_props, Line2D._alias_map))
+ 
+-    def onrelease(self, event):
+-        if self.ignore(event):
+-            return
+-        if self.verts is not None:
+-            self.verts.append((event.xdata, event.ydata))
+-            if len(self.verts) > 2:
+-                self.callback(self.verts)
+-            self.ax.lines.remove(self.line)
+-        self.verts = None
+-        self.disconnect_events()
++        if self._interactive:
++            self._edge_order = ['min', 'max']
++            self._setup_edge_handle(props)
+ 
+-    def onmove(self, event):
+-        if self.ignore(event):
+-            return
+-        if self.verts is None:
+-            return
+-        if event.inaxes != self.ax:
+-            return
+-        if event.button != 1:
+-            return
+-        self.verts.append((event.xdata, event.ydata))
++        self._active_handle = None
+ 
+-        self.line.set_data(list(zip(*self.verts)))
++        # prev attribute is deprecated but we still need to maintain it
++        self._prev = (0, 0)
+ 
+-        if self.useblit:
+-            self.canvas.restore_region(self.background)
+-            self.ax.draw_artist(self.line)
+-            self.canvas.blit(self.ax.bbox)
+-        else:
+-            self.canvas.draw_idle()
++        # Reset canvas so that `new_axes` connects events.
++        self.canvas = None
++        self.artists = []
++        self.new_axes(ax)
+diff --git a/test_span_selector.py b/test_span_selector.py
+new file mode 100644
+index 0000000000..e71d06f7bd
+--- /dev/null
++++ b/test_span_selector.py
+@@ -0,0 +1,9 @@
++from matplotlib import pyplot as plt
++from matplotlib.widgets import SpanSelector
++
++fig, ax = plt.subplots()
++ax.plot([10, 20], [10, 20])
++print("Before SpanSelector:", ax.get_xlim())
++ss = SpanSelector(ax, print, "horizontal", interactive=True)
++print("After SpanSelector:", ax.get_xlim())
++plt.show()

@@ -1,0 +1,84 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index abbb1e37cb..4cde000fa3 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -727,7 +727,7 @@ class SQLCompiler:
+         # If we get to this point and the field is a relation to another model,
+         # append the default ordering for that model unless it is the pk
+         # shortcut or the attribute name of the field that is specified.
+-        if field.is_relation and opts.ordering and getattr(field, 'attname', None) != name and name != 'pk':
++        if field.is_relation and opts.ordering and getattr(field, 'attname', None) != name and name != 'pk' and not name.endswith('_id'):
+             # Firstly, avoid infinite loops.
+             already_seen = already_seen or set()
+             join_tuple = tuple(getattr(self.query.alias_map[j], 'join_cols', None) for j in joins)
+diff --git a/scripts/reproduce_ordering_issue.py b/scripts/reproduce_ordering_issue.py
+new file mode 100644
+index 0000000000..c952ec93cf
+--- /dev/null
++++ b/scripts/reproduce_ordering_issue.py
+@@ -0,0 +1,47 @@
++import os
++import django
++from django.conf import settings
++from django.db import models
++from django.db.models import F
++
++# Minimal Django settings for standalone script
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'scripts.testapp',
++    ],
++    TIME_ZONE='UTC',
++    USE_TZ=True,
++)
++
++django.setup()
++
++class OneModel(models.Model):
++    class Meta:
++        app_label = 'scripts.testapp'
++        ordering = ("-id",)
++    id = models.BigAutoField(primary_key=True)
++    root = models.ForeignKey("self", on_delete=models.CASCADE, null=True)
++    oneval = models.BigIntegerField(null=True)
++
++class TwoModel(models.Model):
++    class Meta:
++        app_label = 'scripts.testapp'
++    id = models.BigAutoField(primary_key=True)
++    record = models.ForeignKey(OneModel, on_delete=models.CASCADE)
++    twoval = models.BigIntegerField(null=True)
++
++def reproduce_issue():
++    qs = TwoModel.objects.filter(record__oneval__in=[1,2,3])
++    qs = qs.order_by("record__root_id")
++    print(qs.query)
++
++if __name__ == "__main__":
++    reproduce_issue()
+diff --git a/scripts/testapp/__init__.py b/scripts/testapp/__init__.py
+new file mode 100644
+index 0000000000..60a640f4da
+--- /dev/null
++++ b/scripts/testapp/__init__.py
+@@ -0,0 +1,2 @@
++default_app_config = 'testapp.apps.TestAppConfig'
++
+diff --git a/scripts/testapp/apps.py b/scripts/testapp/apps.py
+new file mode 100644
+index 0000000000..ef6c957e4f
+--- /dev/null
++++ b/scripts/testapp/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class TestAppConfig(AppConfig):
++    name = 'testapp'

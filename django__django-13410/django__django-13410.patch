@@ -1,0 +1,63 @@
+diff --git a/django/utils/timesince.py b/django/utils/timesince.py
+index 701c49bab9..4a5407e979 100644
+--- a/django/utils/timesince.py
++++ b/django/utils/timesince.py
+@@ -96,7 +96,7 @@ def timesince(d, now=None, reversed=False, time_strings=None, depth=2):
+             min(MONTHS_DAYS[pivot_month - 1], d.day),
+             d.hour,
+             d.minute,
+-            d.second,
++            d.second, tzinfo=d.tzinfo,
+         )
+     else:
+         pivot = d
+diff --git a/run_tests.py b/run_tests.py
+new file mode 100644
+index 0000000000..25bedec313
+--- /dev/null
++++ b/run_tests.py
+@@ -0,0 +1,27 @@
++import os
++import django
++from django.conf import settings
++from django.test.utils import get_runner
++
++os.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'
++
++if not settings.configured:
++    settings.configure(
++        SECRET_KEY='test',
++        INSTALLED_APPS=['django.contrib.contenttypes'],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++        USE_TZ=True,
++        LANGUAGE_CODE='en-us',
++    )
++
++django.setup()
++
++TestRunner = get_runner(settings)
++test_runner = TestRunner()
++failures = test_runner.run_tests(['tests.utils_tests.test_timesince'])
++exit(bool(failures))
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..2e8db8e1ee
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,11 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++USE_TZ = True

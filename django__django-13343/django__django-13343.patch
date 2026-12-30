@@ -1,0 +1,58 @@
+diff --git a/sklearn/model_selection/_search.py b/sklearn/model_selection/_search.py
+index 99d6096af..b971a4b8d 100644
+--- a/sklearn/model_selection/_search.py
++++ b/sklearn/model_selection/_search.py
+@@ -1,12 +1,5 @@
+-"""
+-The :mod:`sklearn.model_selection._search` includes utilities to fine-tune the
+-parameters of an estimator.
+-"""
+-from __future__ import print_function
+-from __future__ import division
+-
+-# Author: Alexandre Gramfort <alexandre.gramfort@inria.fr>,
+ #         Gael Varoquaux <gael.varoquaux@normalesup.org>
++import time
+ #         Andreas Mueller <amueller@ais.uni-bonn.de>
+ #         Olivier Grisel <olivier.grisel@ensta.org>
+ #         Raghav RV <rvraghav93@gmail.com>
+@@ -764,6 +757,9 @@ class BaseSearchCV(six.with_metaclass(ABCMeta, BaseEstimator,
+                 self.best_index_]
+ 
+         if self.refit:
++            start_time = time.time()
++
++            start_time = time.time()
+             self.best_estimator_ = clone(base_estimator).set_params(
+                 **self.best_params_)
+             if y is not None:
+@@ -1423,9 +1419,3 @@ class RandomizedSearchCV(BaseSearchCV):
+             n_jobs=n_jobs, iid=iid, refit=refit, cv=cv, verbose=verbose,
+             pre_dispatch=pre_dispatch, error_score=error_score,
+             return_train_score=return_train_score)
+-
+-    def _get_param_iterator(self):
+-        """Return ParameterSampler instance for the given distributions"""
+-        return ParameterSampler(
+-            self.param_distributions, self.n_iter,
+-            random_state=self.random_state)
+diff --git a/test_refit_time.py b/test_refit_time.py
+new file mode 100644
+index 000000000..1bbcfbd76
+--- /dev/null
++++ b/test_refit_time.py
+@@ -0,0 +1,14 @@
++import time
++from sklearn.datasets import load_iris
++from sklearn.model_selection import GridSearchCV
++from sklearn.ensemble import RandomForestClassifier
++
++X, y = load_iris(return_X_y=True)
++
++rs = GridSearchCV(
++    estimator=RandomForestClassifier(),
++    param_grid={'n_estimators': [2, 3, 4, 5]},
++    n_jobs=1
++)
++rs.fit(X, y)
++print("Refit time:", rs.refit_time_)

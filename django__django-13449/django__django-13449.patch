@@ -1,0 +1,120 @@
+diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py
+index 95302a05ca..bed85c7dfc 100644
+--- a/sympy/matrices/expressions/blockmatrix.py
++++ b/sympy/matrices/expressions/blockmatrix.py
+@@ -127,59 +127,81 @@ def __new__(cls, *args, **kwargs):
+         mat = ImmutableDenseMatrix(rows, evaluate=False)
+         obj = Basic.__new__(cls, mat)
+         return obj
+-
+     @property
+-    def shape(self):
+-        numrows = numcols = 0
+-        M = self.blocks
+-        for i in range(M.shape[0]):
+-            numrows += M[i, 0].shape[0]
+-        for i in range(M.shape[1]):
+-            numcols += M[0, i].shape[1]
+-        return (numrows, numcols)
+ 
+-    @property
+     def blockshape(self):
++
+         return self.blocks.shape
+ 
+-    @property
+-    def blocks(self):
+-        return self.args[0]
++
+ 
+     @property
++
+     def rowblocksizes(self):
++
+         return [self.blocks[i, 0].rows for i in range(self.blockshape[0])]
+ 
++
++
+     @property
++
+     def colblocksizes(self):
++
+         return [self.blocks[0, i].cols for i in range(self.blockshape[1])]
+ 
+-    def structurally_equal(self, other):
+-        return (isinstance(other, BlockMatrix)
+-            and self.shape == other.shape
+-            and self.blockshape == other.blockshape
+-            and self.rowblocksizes == other.rowblocksizes
+-            and self.colblocksizes == other.colblocksizes)
+ 
+-    def _blockmul(self, other):
+-        if (isinstance(other, BlockMatrix) and
+-                self.colblocksizes == other.rowblocksizes):
+-            return BlockMatrix(self.blocks*other.blocks)
+ 
+-        return self * other
++    @property
+ 
+-    def _blockadd(self, other):
+-        if (isinstance(other, BlockMatrix)
+-                and self.structurally_equal(other)):
+-            return BlockMatrix(self.blocks + other.blocks)
++    def shape(self):
++
++        numrows = numcols = 0
+ 
+-        return self + other
++        M = self.blocks
+ 
+-    def _eval_transpose(self):
+-        # Flip all the individual matrices
+-        matrices = [transpose(matrix) for matrix in self.blocks]
+-        # Make a copy
+-        M = Matrix(self.blockshape[0], self.blockshape[1], matrices)
++        for i in range(M.shape[0]):
++
++            numrows += M[i, 0].shape[0]
++
++        for i in range(M.shape[1]):
++
++            numcols += M[0, i].shape[1]
++
++        return (numrows, numcols)
++
++        return [self.blocks[0, i].cols for i in range(self.blockshape[1])]
++
++        for i in range(M.shape[0]):
++            numrows += M[i, 0].shape[0]
++        for i in range(M.shape[1]):
++            numcols += M[0, i].shape[1]
++        return (numrows, numcols)
++    @property
++
++    def blocks(self):
++
++        return self.args[0]
++
++    def _blockmul(self, other):
++        if isinstance(other, BlockMatrix) and self.colblocksizes == other.rowblocksizes:
++            new_blocks = []
++            for i in range(self.blockshape[0]):
++                row_blocks = []
++                for j in range(other.blockshape[1]):
++                    s = None
++                    for k in range(self.blockshape[1]):
++                        a = self.blocks[i, k]
++                        b = other.blocks[k, j]
++                        if a.is_ZeroMatrix or b.is_ZeroMatrix:
++                            continue
++                        prod = a * b
++                        s = prod if s is None else s + prod
++                    if s is None:
++                        s = ZeroMatrix(self.rowblocksizes[i], other.colblocksizes[j])
++                    row_blocks.append(s)
++                new_blocks.append(row_blocks)
++            return BlockMatrix(new_blocks)
++        return self * other
+         # Transpose the block structure
+         M = M.transpose()
+         return BlockMatrix(M)
